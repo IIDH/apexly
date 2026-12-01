@@ -76,7 +76,7 @@ export default function Progreso() {
       {story && (
         <StoryMode
           onClose={() => setStory(false)}
-          data={{ level, title, stars, weekly: w, current, totalDone, best, expedition, name: profile?.full_name?.split(' ')[0] ?? null }}
+          data={{ level, title, stars, weekly: w, current, totalDone, best, expedition, extras: extras ?? [], name: profile?.full_name?.split(' ')[0] ?? null }}
         />
       )}
 

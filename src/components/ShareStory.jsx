@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MONTH_THRESHOLD, PEAK_LEVELS, climbState, levelTitle } from '../lib/training'
 import { pct } from '../lib/format'
@@ -44,7 +44,7 @@ const line = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y
 
 export function StoryPoster({ data }) {
   const uid = useId().replace(/:/g, '')
-  const { level, title, stars, weekly: w, current, totalDone, best, expedition, name } = data
+  const { level, title, stars, weekly: w, current, totalDone, best, expedition, name, extras = [] } = data
   const cs = climbState(level, current?.ratio ?? null, best)
   const { done, pos } = routeTo(cs)
   const apex = cs.atApex
@@ -56,11 +56,24 @@ export function StoryPoster({ data }) {
     ? cs.monthsAtTop ? `${cs.monthsAtTop} ${cs.monthsAtTop === 1 ? 'mes' : 'meses'} en la cima` : 'Conquisté la montaña'
     : `Rumbo a ${cs.nextTitle} · ${cs.next - level} ${cs.next - level === 1 ? 'mes' : 'meses'}`
 
+  // Extras del mes: cuántas, minutos y la favorita (lo que más presume)
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  const monthExtras = extras.filter((e) => e.done_on?.startsWith(ym))
+  const minutes = monthExtras.reduce((sum, e) => sum + (e.duration_min ?? 0), 0)
+  const counts = (monthExtras.length ? monthExtras : extras).reduce((acc, e) => ({ ...acc, [e.name]: (acc[e.name] ?? 0) + 1 }), {})
+  const fav = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]
+  const weeks = w.lit ? (w.weeks || 1) : 0
+
   const stats = [
-    { v: w.lit ? (w.weeks || 1) : 0, l: (w.weeks || 1) === 1 && w.lit ? 'semana de racha' : 'semanas de racha' },
-    { v: w.totals.all, l: 'días entrenados' },
-    { v: current?.ratio != null ? pct(current.ratio) : '—', l: 'cumplido este mes' },
-    { v: totalDone, l: 'ejercicios hechos' }
+    { v: weeks, l: weeks === 1 ? 'semana de racha' : 'semanas de racha', sub: w.rescued ? `${w.rescued} ${w.rescued === 1 ? 'día salvado' : 'días salvados'} con extras` : null },
+    { v: w.totals.all, l: 'días entrenados', sub: `${w.totals.month} este mes` },
+    { v: current?.ratio != null ? pct(current.ratio) : '—', l: 'cumplido este mes', sub: current?.bonus ? `incluye +${pct(current.bonus)} por extras` : null },
+    {
+      v: monthExtras.length,
+      l: monthExtras.length === 1 ? 'actividad extra' : 'actividades extra',
+      sub: monthExtras.length ? [minutes ? `${minutes} min` : null, fav].filter(Boolean).join(' · ') : fav ? `favorita: ${fav}` : 'este mes',
+      extra: true
+    }
   ]
 
   return (
@@ -78,7 +91,8 @@ export function StoryPoster({ data }) {
         <span className="story-next">{nextTxt}</span>
       </div>
 
-      <svg className="story-mountain" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <div className="story-mountain-wrap">
+      <svg className="story-mountain" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <defs>
           <linearGradient id={`rock${uid}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--st-rock1)" />
@@ -126,6 +140,7 @@ export function StoryPoster({ data }) {
         <circle cx={pos.x} cy={pos.y} r="16" fill={`url(#dot${uid})`} className="story-pulse" />
         <circle cx={pos.x} cy={pos.y} r="4.5" className="story-me" />
       </svg>
+      </div>
 
       <div className="story-peaks">
         {PEAK_LEVELS.map((l) => (
@@ -135,12 +150,12 @@ export function StoryPoster({ data }) {
 
       <div className="story-stats">
         {stats.map((s) => (
-          <div key={s.l}><b>{s.v}</b><span>{s.l}</span></div>
+          <div key={s.l} className={s.extra ? 'is-extra' : ''}><b>{s.v}</b><span>{s.l}</span>{s.sub && <small>{s.sub}</small>}</div>
         ))}
       </div>
 
       <div className="story-foot">
-        <span>{name ? `${name} · ` : ''}Expedición {expedition}</span>
+        <span>{name ? `${name} · ` : ''}Expedición {expedition} · {totalDone} ejercicios</span>
         <span>Cada mes sobre el {pct(MONTH_THRESHOLD)} es una cumbre más</span>
       </div>
     </div>
@@ -155,26 +170,32 @@ const STARS = [
 /** Pantalla completa sin nada de la app: lista para el screenshot. Toca para mostrar u ocultar los controles. */
 export function StoryMode({ data, onClose }) {
   const [chrome, setChrome] = useState(true)
+  const close = useRef(onClose)
+  close.current = onClose
+
+  // El aviso se va solo a los pocos segundos (y cada vez que se vuelve a mostrar)
+  useEffect(() => {
+    if (!chrome) return
+    const t = setTimeout(() => setChrome(false), 2200)
+    return () => clearTimeout(t)
+  }, [chrome])
 
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    const onKey = (e) => e.key === 'Escape' && close.current()
     window.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    // Los controles se esconden solos para que el screenshot salga limpio
-    const t = setTimeout(() => setChrome(false), 2600)
     return () => {
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = prev
-      clearTimeout(t)
     }
-  }, [onClose])
+  }, [])
 
   return createPortal(
     <div className="story-stage" role="dialog" aria-modal="true" aria-label="Tu progreso para compartir" onClick={() => setChrome((c) => !c)}>
       <StoryPoster data={data} />
       <div className={`story-chrome ${chrome ? '' : 'hidden'}`}>
-        <span className="story-tip">📸 Toma un screenshot y súbelo a tu historia · toca para ocultar</span>
+        <span className="story-tip">📸 Toma un screenshot y súbelo a tu historia</span>
         <button className="story-close" onClick={(e) => { e.stopPropagation(); onClose() }} aria-label="Cerrar"><IconX size={18} /></button>
       </div>
     </div>,
