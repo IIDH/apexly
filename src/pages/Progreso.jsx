@@ -1,20 +1,22 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useLevel } from '../components/Celebration'
 import { ChartTip, Kpi, axisProps, gridProps } from '../components/Charts'
-import { IconBolt, IconCalendar, IconChart, IconFlame, IconTrophy } from '../components/Icons'
+import { IconBolt, IconCalendar, IconChart, IconFlame, IconShare, IconTrophy } from '../components/Icons'
+import { StoryMode } from '../components/ShareStory'
+import { useApp } from '../context/AppContext'
 import PageHead from '../components/PageHead'
 import { useTraining } from '../context/TrainingContext'
 import { pct } from '../lib/format'
 import {
-  EXTRA_BONUS_MAX, MONTH_THRESHOLD, PEAK_LEVELS, extraBonus, addDays, dayStats, doneKey, fromISO, levelTitle, monthShortLabel, monthStart, planFor, shiftMonth
+  APEX_LEVEL, EXTRA_BONUS_MAX, MONTH_THRESHOLD, PEAK_LEVELS, extraBonus, addDays, dayStats, doneKey, fromISO, levelTitle, monthShortLabel, monthStart, planFor, shiftMonth
 } from '../lib/training'
-
-const MILESTONES = [1, 2, 3, 4, 6, 9, 12]
 
 export default function Progreso() {
   const { routines, extras, done, today, progress } = useTraining()
   const { level, title, best, weekly: w, expedition, stars, summits } = useLevel()
+  const { profile } = useApp()
+  const [story, setStory] = useState(false)
 
   const months = useMemo(() => (progress?.months ?? []).slice(-12).map((m) => ({
     ...m,
@@ -64,11 +66,19 @@ export default function Progreso() {
 
   const current = progress?.current
   const totalDone = done.size
-  const next = MILESTONES.find((m) => m > level)
+  const next = PEAK_LEVELS.find((m) => m > level)
 
   return (
     <>
-      <PageHead eyebrow="Progreso" title="Cuánto has" accent="subido" lead={`Tu racha suma cada semana en que cumples todos tus días de rutina. Tu nivel sube cada mes en que completas al menos el ${pct(MONTH_THRESHOLD)} de lo programado.`} />
+      <PageHead eyebrow="Progreso" title="Cuánto has" accent="subido" lead={`Tu racha suma cada semana en que cumples todos tus días de rutina. Tu nivel sube cada mes en que completas al menos el ${pct(MONTH_THRESHOLD)} de lo programado.`}>
+        <button className="btn share-cta" onClick={() => setStory(true)}><IconShare size={16} /> Compartir mi progreso</button>
+      </PageHead>
+      {story && (
+        <StoryMode
+          onClose={() => setStory(false)}
+          data={{ level, title, stars, weekly: w, current, totalDone, best, expedition, name: profile?.full_name?.split(' ')[0] ?? null }}
+        />
+      )}
 
       <div className="grid grid-4 dc-rise">
         <Kpi icon={IconFlame} label="Racha actual" value={!w.lit ? '—' : w.weeks ? `${w.weeks} ${w.weeks === 1 ? 'semana' : 'semanas'}` : 'Semana 1'} sub={w.lit ? `${w.days} ${w.days === 1 ? 'día entrenado' : 'días entrenados'}${w.rescued ? ` · ${w.rescued} salvado${w.rescued === 1 ? '' : 's'}` : ''}` : 'Entrena un día para encenderla'} tone={w.lit ? 'ok' : undefined} />
@@ -88,40 +98,28 @@ export default function Progreso() {
         </div>
       </div>
 
-      <div className="card dc-rise" style={{ marginTop: 18 }}>
+      <div className="card dc-rise range-card" style={{ marginTop: 18 }}>
         <div className="card-head">
           <div>
-            <h3 className="card-title">Escalera de niveles</h3>
-            <p className="card-sub">Cada mes en que llegas al {pct(MONTH_THRESHOLD)} sube un nivel (las actividades extra suman hasta +{pct(EXTRA_BONUS_MAX)}). Si un mes no llegas, el nivel vuelve a cero.</p>
+            <h3 className="card-title">Tu cordillera</h3>
+            <p className="card-sub">Expedición {expedition}{stars ? ` · ${'★'.repeat(Math.min(stars, 5))} de prestigio` : ''}. Cada mes en que llegas al {pct(MONTH_THRESHOLD)} sube un nivel (los extras suman hasta +{pct(EXTRA_BONUS_MAX)}); las cumbres se conquistan al cerrar el mes. Si un mes no llegas, vuelves al campamento base.</p>
           </div>
+          <button className="btn btn-ghost btn-sm" onClick={() => setStory(true)}><IconShare size={15} /> Compartir</button>
         </div>
-        <div className="ladder">
-          {MILESTONES.map((m) => (
-            <div key={m} className={`ladder-step ${level >= m ? 'on' : ''} ${next === m ? 'next' : ''}`}>
-              <span className="ladder-tri" aria-hidden="true" />
-              <b>Nivel {m}</b>
-              <span className="muted">{levelTitle(m)}</span>
-              <span className="dc-mono muted" style={{ fontSize: 10 }}>{m} {m === 1 ? 'mes' : 'meses'}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="card dc-rise gallery-card" style={{ marginTop: 18 }}>
-        <div className="card-head">
-          <div>
-            <h3 className="card-title">Galería de cumbres</h3>
-            <p className="card-sub">Expedición {expedition}{stars ? ` · ${'★'.repeat(Math.min(stars, 5))} de prestigio` : ''}. Cada cumbre se conquista al cerrar un mes que sube tu nivel.</p>
-          </div>
-        </div>
-        <div className="gallery-peaks">
-          {PEAK_LEVELS.map((l) => (
-            <div key={l} className={`gallery-peak ${level >= l ? 'on' : ''} ${l === 12 ? 'apex' : ''}`} title={level >= l ? 'Conquistada' : `Nivel ${l}`}>
-              <svg viewBox="0 0 40 30" aria-hidden="true"><path d="M2,28 L14,12 L19,17 L26,6 L38,28 Z" /><path className="flag" d="M26,6 L26,0 L32,2 L26,4" /></svg>
-              <b>{levelTitle(l)}</b>
-              <span className="dc-mono">{l} {l === 1 ? 'mes' : 'meses'}</span>
-            </div>
-          ))}
+        <div className="range-peaks">
+          {PEAK_LEVELS.map((l, i) => {
+            const on = level >= l
+            const isNext = next === l
+            return (
+              <div key={l} className={`range-peak ${on ? 'on' : ''} ${isNext ? 'next' : ''} ${l === APEX_LEVEL ? 'apex' : ''}`} title={on ? 'Conquistada' : isNext ? 'Tu próxima cumbre' : 'Por conquistar'}>
+                <svg viewBox="0 0 40 30" aria-hidden="true" style={{ '--s': 0.62 + i * 0.065 }}><path d="M2,28 L14,12 L19,17 L26,6 L38,28 Z" /><path className="flag" d="M26,6 L26,0 L32,2 L26,4" /></svg>
+                <span className="range-lvl dc-mono">Nivel {l}</span>
+                <b>{levelTitle(l)}</b>
+                <span className="range-months dc-mono">{l} {l === 1 ? 'mes' : 'meses'}</span>
+                {isNext && <span className="range-bar" aria-label={`Faltan ${l - level} meses`}><i style={{ width: `${Math.min(((level + Math.min((current?.ratio ?? 0) / MONTH_THRESHOLD, 1)) / l) * 100, 100)}%` }} /></span>}
+              </div>
+            )
+          })}
         </div>
         {summits.length > 0 && (
           <div className="gallery-trophies">
