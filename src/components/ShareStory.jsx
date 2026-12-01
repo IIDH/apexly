@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { toBlob } from 'html-to-image'
 import { createPortal } from 'react-dom'
 import { MONTH_THRESHOLD, PEAK_LEVELS, climbState, levelTitle } from '../lib/training'
 import { pct } from '../lib/format'
@@ -42,7 +43,7 @@ function routeTo(cs) {
 
 const line = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
 
-export function StoryPoster({ data }) {
+export function StoryPoster({ data, exporting = false }) {
   const uid = useId().replace(/:/g, '')
   const { level, title, stars, weekly: w, current, totalDone, best, expedition, name, extras = [] } = data
   const cs = climbState(level, current?.ratio ?? null, best)
@@ -77,7 +78,7 @@ export function StoryPoster({ data }) {
   ]
 
   return (
-    <div className={`story ${apex ? 'is-apex' : ''}`}>
+    <div className={`story ${apex ? 'is-apex' : ''} ${exporting ? 'story-export' : ''}`}>
       <div className="story-glow" aria-hidden="true" />
       <div className="story-top">
         <span className="story-brand"><IconLogo size={22} /> apexly</span>
@@ -168,7 +169,7 @@ const STARS = [
 ]
 
 /** Pantalla completa sin nada de la app: lista para el screenshot. Toca para mostrar u ocultar los controles. */
-export function StoryMode({ data, onClose }) {
+export function StoryMode({ data, onClose, onShare }) {
   const [chrome, setChrome] = useState(true)
   const close = useRef(onClose)
   close.current = onClose
@@ -197,9 +198,92 @@ export function StoryMode({ data, onClose }) {
       <div className={`story-chrome ${chrome ? '' : 'hidden'}`}>
         <span className="story-tip">📸 Toma un screenshot y súbelo a tu historia</span>
         <button className="story-close" onClick={(e) => { e.stopPropagation(); onClose() }} aria-label="Cerrar"><IconX size={18} /></button>
+        {onShare && <button className="story-share ig-btn" onClick={(e) => { e.stopPropagation(); onShare() }}>Compartir en Instagram</button>}
       </div>
     </div>,
     document.body
   )
 }
 
+
+// ------------------------------------------------------------ compartir como imagen
+/*
+ * Una PWA no puede abrir el editor de historias de Instagram con una imagen (eso
+ * solo lo hacen apps nativas). Lo más directo que permite la web: generar el
+ * póster como PNG y abrir el menú de compartir del teléfono, donde se elige
+ * Instagram → Historia. Sin soporte para compartir archivos (computador), se descarga.
+ *
+ * La imagen se prepara en segundo plano apenas cambian los datos: así, al tocar
+ * el botón el menú se abre al instante (iOS lo bloquea si pasa mucho tiempo
+ * entre el toque y el share).
+ */
+const FILE_NAME = 'apexly-progreso.png'
+
+async function renderPng(node) {
+  await document.fonts?.ready
+  const opts = { pixelRatio: 3, width: 360, height: 640, cacheBust: true, backgroundColor: '#0d0a09' }
+  await toBlob(node, opts) // Safari a veces omite fuentes en la primera pasada
+  return toBlob(node, opts)
+}
+
+function download(blob) {
+  const url = URL.createObjectURL(blob)
+  const a = Object.assign(document.createElement('a'), { href: url, download: FILE_NAME })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
+}
+
+/** Devuelve { share, ready, busy, node }: `node` es el póster oculto que se convierte en imagen. */
+export function useStoryShare(data, notify) {
+  const ref = useRef(null)
+  const [blob, setBlob] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const key = JSON.stringify(data)
+
+  useEffect(() => {
+    let alive = true
+    setBlob(null)
+    const run = () => ref.current && renderPng(ref.current).then((b) => alive && setBlob(b)).catch(() => {})
+    const id = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 2500 }) : setTimeout(run, 800)
+    return () => {
+      alive = false
+      if (window.cancelIdleCallback) cancelIdleCallback(id)
+      else clearTimeout(id)
+    }
+  }, [key])
+
+  const share = useCallback(async () => {
+    setBusy(true)
+    try {
+      const b = blob ?? (await renderPng(ref.current))
+      if (!b) throw new Error('No se pudo generar la imagen')
+      const file = new File([b], FILE_NAME, { type: 'image/png' })
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] })
+        } catch (err) {
+          if (err?.name === 'AbortError') return // cerró el menú
+          if (err?.name === 'NotAllowedError') return notify?.('La imagen ya está lista: toca de nuevo para compartir', 'error')
+          throw err
+        }
+      } else {
+        download(b)
+        notify?.('Imagen descargada: súbela como historia desde Instagram')
+      }
+    } catch (err) {
+      notify?.(err?.message || 'No se pudo compartir', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }, [blob, notify])
+
+  const node = createPortal(
+    <div className="story-offscreen" aria-hidden="true">
+      <div ref={ref}><StoryPoster data={data} exporting /></div>
+    </div>,
+    document.body
+  )
+  return { share, ready: !!blob, busy, node }
+}

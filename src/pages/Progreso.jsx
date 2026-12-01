@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useLevel } from '../components/Celebration'
 import { ChartTip, Kpi, axisProps, gridProps } from '../components/Charts'
-import { IconBolt, IconCalendar, IconChart, IconFlame, IconShare, IconTrophy } from '../components/Icons'
-import { StoryMode } from '../components/ShareStory'
+import { IconBolt, IconCalendar, IconChart, IconFlame, IconInstagram, IconShare, IconTrophy } from '../components/Icons'
+import { StoryMode, useStoryShare } from '../components/ShareStory'
 import { useApp } from '../context/AppContext'
 import PageHead from '../components/PageHead'
 import { useTraining } from '../context/TrainingContext'
@@ -15,7 +15,7 @@ import {
 export default function Progreso() {
   const { routines, extras, done, today, progress } = useTraining()
   const { level, title, best, weekly: w, expedition, stars, summits } = useLevel()
-  const { profile } = useApp()
+  const { profile, notify } = useApp()
   const [story, setStory] = useState(false)
 
   const months = useMemo(() => (progress?.months ?? []).slice(-12).map((m) => ({
@@ -62,23 +62,28 @@ export default function Progreso() {
     return [...map.values()].map((r) => ({ ...r, value: Math.round((r.done / r.total) * 100) })).sort((a, b) => b.value - a.value)
   }, [routines, done, today])
 
-  if (!routines) return <div className="skeleton" style={{ height: 420 }} />
-
   const current = progress?.current
   const totalDone = done.size
+  // Datos del póster para compartir (la imagen se prepara en segundo plano)
+  const storyData = useMemo(() => ({
+    level, title, stars, weekly: w, current, totalDone, best, expedition,
+    extras: (extras ?? []).map(({ name, done_on, duration_min }) => ({ name, done_on, duration_min })),
+    name: profile?.full_name?.split(' ')[0] ?? null
+  }), [level, title, stars, w, current, totalDone, best, expedition, extras, profile?.full_name])
+  const story$ = useStoryShare(storyData, notify)
+
+  if (!routines) return <div className="skeleton" style={{ height: 420 }} />
+
   const next = PEAK_LEVELS.find((m) => m > level)
 
   return (
     <>
       <PageHead eyebrow="Progreso" title="Cuánto has" accent="subido" lead={`Tu racha suma cada semana en que cumples todos tus días de rutina. Tu nivel sube cada mes en que completas al menos el ${pct(MONTH_THRESHOLD)} de lo programado.`}>
-        <button className="btn share-cta" onClick={() => setStory(true)}><IconShare size={16} /> Compartir mi progreso</button>
+        <button className="btn ig-btn" onClick={story$.share} disabled={story$.busy}><IconInstagram size={16} /> {story$.busy ? 'Preparando…' : 'Compartir en Instagram'}</button>
+        <button className="btn btn-ghost" onClick={() => setStory(true)}><IconShare size={16} /> Ver póster</button>
       </PageHead>
-      {story && (
-        <StoryMode
-          onClose={() => setStory(false)}
-          data={{ level, title, stars, weekly: w, current, totalDone, best, expedition, extras: extras ?? [], name: profile?.full_name?.split(' ')[0] ?? null }}
-        />
-      )}
+      {story$.node}
+      {story && <StoryMode data={storyData} onClose={() => setStory(false)} onShare={story$.share} />}
 
       <div className="grid grid-4 dc-rise">
         <Kpi icon={IconFlame} label="Racha actual" value={!w.lit ? '—' : w.weeks ? `${w.weeks} ${w.weeks === 1 ? 'semana' : 'semanas'}` : 'Semana 1'} sub={w.lit ? `${w.days} ${w.days === 1 ? 'día entrenado' : 'días entrenados'}${w.rescued ? ` · ${w.rescued} salvado${w.rescued === 1 ? '' : 's'}` : ''}` : 'Entrena un día para encenderla'} tone={w.lit ? 'ok' : undefined} />
@@ -104,7 +109,7 @@ export default function Progreso() {
             <h3 className="card-title">Tu cordillera</h3>
             <p className="card-sub">Expedición {expedition}{stars ? ` · ${'★'.repeat(Math.min(stars, 5))} de prestigio` : ''}. Cada mes en que llegas al {pct(MONTH_THRESHOLD)} sube un nivel (los extras suman hasta +{pct(EXTRA_BONUS_MAX)}); las cumbres se conquistan al cerrar el mes. Si un mes no llegas, vuelves al campamento base.</p>
           </div>
-          <button className="btn btn-ghost btn-sm" onClick={() => setStory(true)}><IconShare size={15} /> Compartir</button>
+          <button className="btn btn-ghost btn-sm" onClick={story$.share} disabled={story$.busy}><IconInstagram size={15} /> Compartir</button>
         </div>
         <div className="range-peaks">
           {PEAK_LEVELS.map((l, i) => {
