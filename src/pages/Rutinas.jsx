@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { REST_OPTIONS, fmtRest } from '../lib/restTimer'
 import { useSearchParams } from 'react-router-dom'
 import { useConfirm } from '../components/ConfirmDialog'
 import { IconChevDown, IconChevUp, IconDumbbell, IconEdit, IconPlus, IconTrash } from '../components/Icons'
@@ -10,7 +11,7 @@ import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { ROUTINE_COLORS, WEEK_ORDER, WEEKDAYS, WEEKDAYS_LONG, addDays, currentPlan, currentWeekdays, longDate, nextMonday, todayISO } from '../lib/training'
 
-const blank = () => ({ id: null, name: '', color: ROUTINE_COLORS[0], weekdays: [], items: [{ key: crypto.randomUUID(), name: '', detail: '', sets: '' }] })
+const blank = () => ({ id: null, name: '', color: ROUTINE_COLORS[0], weekdays: [], items: [{ key: crypto.randomUUID(), name: '', detail: '', sets: '', rest: '' }] })
 const shortDate = (iso) => longDate(iso).replace(/^\S+ /, '')
 
 export const weekdaysText = (days) => {
@@ -56,7 +57,7 @@ export default function Rutinas() {
       items: r.items
         .filter((i) => !i.archived_on || i.archived_on > today)
         .sort((a, b) => a.position - b.position)
-        .map((i) => ({ key: i.id, id: i.id, name: i.name, origName: i.name, replace: true, detail: i.detail ?? '', sets: i.sets ? String(i.sets) : '', hadSets: !!i.sets, created_on: i.created_on }))
+        .map((i) => ({ key: i.id, id: i.id, name: i.name, origName: i.name, replace: true, detail: i.detail ?? '', sets: i.sets ? String(i.sets) : '', hadSets: !!i.sets, rest: i.rest_sec ? String(i.rest_sec) : '', hadRest: !!i.rest_sec, created_on: i.created_on }))
     })
   }
 
@@ -130,7 +131,7 @@ export default function Rutinas() {
                   {WEEK_ORDER.map((d) => <span key={d} className={currentWeekdays(r).includes(d) ? 'on' : ''} title={WEEKDAYS_LONG[d]}>{WEEKDAYS[d][0]}</span>)}
                 </div>
                 <ol className="item-list">
-                  {items.map((i) => <li key={i.id}><span>{i.name}</span>{(i.sets || i.detail) && <span className="muted">{[i.sets && `${i.sets} series`, i.detail].filter(Boolean).join(' · ')}</span>}</li>)}
+                  {items.map((i) => <li key={i.id}><span>{i.name}</span>{(i.sets || i.detail) && <span className="muted">{[i.sets && `${i.sets} series`, i.sets && i.rest_sec && `⏱ ${fmtRest(i.rest_sec)}`, i.detail].filter(Boolean).join(' · ')}</span>}</li>)}
                 </ol>
               </div>
             )
@@ -183,7 +184,7 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
     e.preventDefault()
     const name = form.name.trim()
     const items = form.items
-      .map((i) => ({ ...i, name: i.name.trim(), detail: i.detail.trim(), sets: Math.min(Math.max(parseInt(i.sets, 10) || 0, 0), 20) || null }))
+      .map((i) => ({ ...i, name: i.name.trim(), detail: i.detail.trim(), sets: Math.min(Math.max(parseInt(i.sets, 10) || 0, 0), 20) || null, rest: Number(i.rest) || null }))
       .filter((i) => i.name)
     if (!name) return notify('Ponle un nombre a la rutina', 'error')
     if (!form.weekdays.length) return notify('Elige al menos un día de la semana', 'error')
@@ -228,15 +229,15 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
         }
       }
       for (const [position, it] of items.entries()) {
-        // "sets" solo se envía si se usa (así funciona aunque falte la migración 0003)
-        const fields = { name: it.name, detail: it.detail || null, position, ...(it.sets || it.hadSets ? { sets: it.sets } : {}) }
+        // "sets" y "rest_sec" solo se envían si se usan (así funciona aunque falten las migraciones 0003 / 0006)
+        const fields = { name: it.name, detail: it.detail || null, position, ...(it.sets || it.hadSets ? { sets: it.sets } : {}), ...(it.rest || it.hadRest ? { rest_sec: it.sets ? it.rest : null } : {}) }
         // Cambió el nombre y es otro ejercicio: el anterior queda en el historial hasta ayer
         if (it.id && it.name !== it.origName.trim() && it.replace) {
           const old = it.created_on >= today
             ? await supabase.from('routine_items').delete().eq('id', it.id)
             : await supabase.from('routine_items').update({ archived_on: today }).eq('id', it.id)
           if (old.error) throw old.error
-          const res = await supabase.from('routine_items').insert({ routine_id: routineId, ...fields, ...(it.sets ? { sets: it.sets } : {}), created_on: today })
+          const res = await supabase.from('routine_items').insert({ routine_id: routineId, ...fields, ...(it.sets ? { sets: it.sets } : {}), ...(it.sets && it.rest ? { rest_sec: it.rest } : {}), created_on: today })
           if (res.error) throw res.error
           continue
         }
@@ -302,7 +303,7 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
 
         <div className="field">
           <span className="label">Ejercicios (checklist)</span>
-          <span className="muted" style={{ fontSize: 12 }}>Si pones las series, en el día tocas el ejercicio una vez por cada serie que terminas; en la última se marca solo.</span>
+          <span className="muted" style={{ fontSize: 12 }}>Si pones las series, en el día tocas el ejercicio una vez por cada serie que terminas; en la última se marca solo. Con un descanso, el temporizador parte solo entre series (actívalo con ⏱ Descanso en el día).</span>
           <div className="stack" style={{ gap: 8 }}>
             {form.items.map((it, idx) => (
               <div key={it.key} className="item-edit">
@@ -317,6 +318,11 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
                   )}
                   <div className="item-edit-row">
                     <input className="input input-sm item-sets" inputMode="numeric" value={it.sets} placeholder="Series" onChange={(e) => setItem(it.key, { sets: e.target.value.replace(/\D/g, '').slice(0, 2) })} aria-label={`Series del ejercicio ${idx + 1}`} title="Número de series: en el día aparece un contador" />
+                    <select className="input input-sm item-rest" value={it.rest} disabled={!it.sets} onChange={(e) => setItem(it.key, { rest: e.target.value })} aria-label={`Descanso entre series del ejercicio ${idx + 1}`} title={it.sets ? 'Descanso entre series' : 'Primero indica las series'}>
+                      <option value="">⏱ Desc.</option>
+                      {REST_OPTIONS.map((s) => <option key={s} value={String(s)}>⏱ {fmtRest(s)}</option>)}
+                      {it.rest && !REST_OPTIONS.includes(Number(it.rest)) && <option value={it.rest}>⏱ {fmtRest(Number(it.rest))}</option>}
+                    </select>
                     <input className="input input-sm" value={it.detail} maxLength={80} placeholder="Detalle (ej: 12 reps · 40 kg)" onChange={(e) => setItem(it.key, { detail: e.target.value })} aria-label={`Detalle del ejercicio ${idx + 1}`} />
                   </div>
                 </div>
@@ -327,7 +333,7 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
                 </div>
               </div>
             ))}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ items: [...form.items, { key: crypto.randomUUID(), name: '', detail: '', sets: '' }] })}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ items: [...form.items, { key: crypto.randomUUID(), name: '', detail: '', sets: '', rest: '' }] })}>
               <IconPlus size={14} /> Agregar ejercicio
             </button>
           </div>

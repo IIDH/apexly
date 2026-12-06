@@ -5,7 +5,9 @@ import PauseCard from '../components/PauseCard'
 import StreakMountain from '../components/StreakMountain'
 import { Link } from 'react-router-dom'
 import { useCelebrate } from '../components/Celebration'
-import { IconCheck, IconChevL, IconChevR, IconDumbbell, IconHistory, IconLock, IconPlus } from '../components/Icons'
+import { IconCheck, IconChevL, IconChevR, IconDumbbell, IconHistory, IconInfo, IconLock, IconPlus, IconTimer, IconX } from '../components/Icons'
+import { RestHelp } from '../components/RestTimer'
+import { markSeen, restEnabled, restTimer, seen, setRestEnabled } from '../lib/restTimer'
 import PageHead from '../components/PageHead'
 import { useTraining } from '../context/TrainingContext'
 import { pct } from '../lib/format'
@@ -129,6 +131,23 @@ function DayPanel({ iso, routines, extras, done, today, toggle, onToday }) {
   const isPast = iso < today
   const isFuture = iso > today
   const tag = iso === today ? 'Hoy' : isFuture ? 'Programado' : 'Historial'
+  // Descanso entre series: interruptor por rutina (guardado en el teléfono)
+  const [restOn, setRestOn] = useState({})
+  const [help, setHelp] = useState(null) // null | 'intro' | 'info'
+  const [tipSeen, setTipSeen] = useState(() => seen('sets'))
+  const isRestOn = (id) => restOn[id] ?? restEnabled(id)
+  function toggleRest(id) {
+    const on = !isRestOn(id)
+    setRestEnabled(id, on)
+    setRestOn((m) => ({ ...m, [id]: on }))
+    if (!on) restTimer.stop()
+    // La primera vez que se activa, se explican los pasos
+    if (on && !seen('rest')) {
+      markSeen('rest')
+      setHelp('intro')
+    }
+  }
+  const hasSets = stats.plan.some(({ items }) => items.some((i) => i.sets > 0))
 
   async function onToggle(itemId) {
     const wasDone = done.has(doneKey(itemId, iso))
@@ -182,23 +201,42 @@ function DayPanel({ iso, routines, extras, done, today, toggle, onToday }) {
               <div>{isFuture ? 'Aún no llega este día: así se verá tu checklist.' : 'Historial de solo lectura. Puedes marcar ejercicios de hoy y de los últimos 3 días.'}</div>
             </div>
           )}
+          {editable && hasSets && !tipSeen && (
+            <div className="sets-tip">
+              <span aria-hidden="true">👆</span>
+              <div><b>Toca el ejercicio al terminar cada serie</b> · mantén presionado para restar una. Activa <b>⏱ Descanso</b> para que el temporizador parta solo.</div>
+              <button type="button" className="icon-mini" onClick={() => { markSeen('sets'); setTipSeen(true) }} aria-label="Entendido"><IconX size={13} /></button>
+            </div>
+          )}
           {stats.plan.map(({ routine, items }) => {
             const rDone = items.filter((i) => done.has(doneKey(i.id, iso))).length
+            const withSets = items.some((i) => i.sets > 0)
+            const rest = editable && withSets && isRestOn(routine.id)
             return (
               <div key={routine.id}>
-                <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+                <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8, gap: 8 }}>
                   <div className="row" style={{ gap: 8, minWidth: 0 }}>
                     <span className="swatch" style={{ background: routine.color }} />
                     <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{routine.name}</b>
                   </div>
-                  <span className={`badge ${rDone === items.length ? 'badge-ok' : ''}`}>{rDone}/{items.length}</span>
+                  <div className="row" style={{ gap: 6, flex: 'none' }}>
+                    {editable && withSets && (
+                      <>
+                        <button type="button" className={`rest-toggle ${rest ? 'on' : ''}`} onClick={() => toggleRest(routine.id)} aria-pressed={rest} title="Temporizador de descanso entre series">
+                          <IconTimer size={14} /> Descanso
+                        </button>
+                        <button type="button" className="icon-mini" onClick={() => setHelp('info')} aria-label="Cómo funcionan las series y el descanso" title="Instrucciones"><IconInfo size={14} /></button>
+                      </>
+                    )}
+                    <span className={`badge ${rDone === items.length ? 'badge-ok' : ''}`}>{rDone}/{items.length}</span>
+                  </div>
                 </div>
                 <div className="checklist">
                   {items.map((item) => {
                     const checked = done.has(doneKey(item.id, iso))
                     return (
                       item.sets > 0 ? (
-                        <SetCheckRow key={item.id} item={item} iso={iso} checked={checked} editable={editable} missed={isPast && !editable && !checked} onToggle={() => onToggle(item.id)} />
+                        <SetCheckRow key={item.id} item={item} iso={iso} checked={checked} editable={editable} missed={isPast && !editable && !checked} onToggle={() => onToggle(item.id)} restOn={editable && isRestOn(routine.id)} />
                       ) : (
                         <label key={item.id} className={`check-row ${checked ? 'checked' : ''} ${!editable ? 'readonly' : ''} ${isPast && !editable && !checked ? 'missed' : ''}`}>
                           <input type="checkbox" checked={checked} disabled={!editable} onChange={() => onToggle(item.id)} />
@@ -227,6 +265,7 @@ function DayPanel({ iso, routines, extras, done, today, toggle, onToday }) {
         </div>
       )}
       <ExtraSection iso={iso} today={today} extras={extras ?? []} />
+      {help && <RestHelp intro={help === 'intro'} onClose={() => setHelp(null)} />}
     </div>
   )
 }

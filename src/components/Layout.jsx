@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { supabase } from '../lib/supabase'
+import RestTimer from './RestTimer'
 import { IconCalendar, IconChart, IconDumbbell, IconGear, IconLogo, IconLogout, IconMoon, IconSun, IconTarget } from './Icons'
 
 const NAV = [
@@ -57,6 +58,7 @@ export default function Layout() {
       <main className="fa-main">
         <Outlet />
       </main>
+      <RestTimer />
 
       <nav className="fa-tabbar" aria-label="Navegación móvil">
         {NAV.map(({ to, short, icon: Icon, end }) => (

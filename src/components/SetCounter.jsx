@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { fmtRest, rememberRest, restFor, restTimer } from '../lib/restTimer'
 import { IconCheck } from './Icons'
+import { RestPicker, primeAudio } from './RestTimer'
 
 // El avance de series vive en el teléfono (localStorage): es del momento del
 // entrenamiento. Lo que queda guardado en la base es el ejercicio completado.
@@ -24,10 +26,11 @@ const write = (itemId, iso, n) => {
  * llevas (como una burbuja de notificación). En la última se marca ✓.
  * Mantener presionado resta una serie; tocar un ejercicio terminado lo desmarca.
  */
-export default function SetCheckRow({ item, iso, checked, editable, missed, onToggle }) {
+export default function SetCheckRow({ item, iso, checked, editable, missed, onToggle, restOn = false }) {
   const sets = item.sets
   const [count, setCount] = useState(() => (checked ? sets : Math.min(read(item.id, iso), sets)))
   const press = useRef({ timer: null, long: false })
+  const [picking, setPicking] = useState(null) // serie recién terminada, esperando que elija el descanso
 
   // Si el ejercicio se marca o desmarca desde otro lado, el contador lo sigue
   useEffect(() => {
@@ -44,16 +47,26 @@ export default function SetCheckRow({ item, iso, checked, editable, missed, onTo
       return
     }
     if (!editable) return
+    primeAudio()
     if (checked) {
       setCount(0)
+      restTimer.cancelFor(item.id)
       return onToggle()
     }
     const next = count + 1
     setCount(next)
     if (next >= sets) {
       buzz([30, 60, 30])
+      restTimer.cancelFor(item.id) // después de la última serie no hay descanso
       onToggle()
-    } else buzz(20)
+    } else {
+      buzz(20)
+      if (restOn) {
+        const seconds = restFor(item)
+        if (seconds) restTimer.start({ itemId: item.id, itemName: item.name, setNo: next, sets, seconds })
+        else setPicking(next)
+      }
+    }
   }
 
   // Mantener presionado: resta una serie (para corregir un toque de más)
@@ -63,13 +76,16 @@ export default function SetCheckRow({ item, iso, checked, editable, missed, onTo
       press.current.long = true
       buzz(40)
       if (checked) onToggle()
+      restTimer.cancelFor(item.id)
       setCount((c) => Math.max(c - 1, 0))
     }, 550)
   }
   const endPress = () => clearTimeout(press.current.timer)
 
   const counting = count > 0 && !checked
+  const rest = restOn ? restFor(item) : 0
   return (
+    <>
     <button
       type="button"
       className={`check-row set-row ${checked ? 'checked' : ''} ${!editable ? 'readonly' : ''} ${missed ? 'missed' : ''}`}
@@ -89,9 +105,23 @@ export default function SetCheckRow({ item, iso, checked, editable, missed, onTo
         <span className="check-name">{item.name}</span>
         <span className="check-detail">
           {counting ? <b className="set-progress">{count} de {sets} series</b> : `${sets} series`}
+          {restOn && <span className="set-rest"> · ⏱ {rest ? fmtRest(rest) : 'elige descanso'}</span>}
           {item.detail ? ` · ${item.detail}` : ''}
         </span>
       </span>
     </button>
+    {picking != null && (
+      <RestPicker
+        itemName={item.name}
+        current={0}
+        onClose={() => setPicking(null)}
+        onPick={(seconds) => {
+          rememberRest(item.id, seconds)
+          restTimer.start({ itemId: item.id, itemName: item.name, setNo: picking, sets, seconds })
+          setPicking(null)
+        }}
+      />
+    )}
+    </>
   )
 }

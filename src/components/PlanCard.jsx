@@ -155,7 +155,7 @@ function NewPlanDialog({ current: currentProp, fromPlan, onClose, onDone }) {
             const cutoff = r.archived_on ?? today
             const items = r.items.filter((i) => !i.archived_on || i.archived_on > cutoff).sort((a, b) => a.position - b.position)
             if (items.length) {
-              const ins = await supabase.from('routine_items').insert(items.map((i, position) => ({ routine_id: nr.data.id, name: i.name, detail: i.detail, position, created_on: start, ...(i.sets ? { sets: i.sets } : {}) })))
+              const ins = await supabase.from('routine_items').insert(items.map((i, position) => ({ routine_id: nr.data.id, name: i.name, detail: i.detail, position, created_on: start, ...(i.sets ? { sets: i.sets } : {}), ...(i.rest_sec ? { rest_sec: i.rest_sec } : {}) })))
               if (ins.error) throw ins.error
             }
           }

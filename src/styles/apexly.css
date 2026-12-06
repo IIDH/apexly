@@ -464,3 +464,67 @@ body:not([data-theme='dark']) .summit-stars circle { fill: #ffb020; opacity: 0.6
 .ig-btn { background: linear-gradient(45deg, #feda75, #fa7e1e 30%, #d62976 60%, #962fbf 85%, #4f5bd5); color: #fff; border: 0; font-weight: 800; box-shadow: 0 10px 26px rgba(214, 41, 118, 0.35); }
 .ig-btn:disabled { opacity: 0.7; }
 .story-share { position: absolute; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); height: 46px; padding: 0 22px; border-radius: 999px; font-size: 15px; pointer-events: auto; cursor: pointer; }
+
+/* ---------- descanso entre series */
+.item-edit-row { grid-template-columns: 70px 96px minmax(0, 1fr); }
+.item-rest { padding-left: 8px; padding-right: 4px; }
+.item-rest:disabled { opacity: 0.5; }
+@media (max-width: 420px) { .item-edit-row { grid-template-columns: 64px 88px minmax(0, 1fr); } }
+
+.rest-toggle { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: 700 12px var(--font-body); cursor: pointer; transition: all 0.2s; }
+.rest-toggle.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--primary), var(--primary-2)); box-shadow: 0 6px 16px color-mix(in oklab, var(--primary) 35%, transparent); }
+.set-rest { color: var(--primary); font-weight: 600; }
+
+.sets-tip { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; background: var(--primary-soft); border: 1px dashed color-mix(in oklab, var(--primary) 45%, transparent); animation: dcRiseTip 0.4s ease both; }
+.sets-tip > span { font-size: 18px; line-height: 1.2; }
+.sets-tip > div { flex: 1; min-width: 0; }
+@keyframes dcRiseTip { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.rest-timer {
+  position: fixed; z-index: 60; right: 24px; bottom: 24px; width: min(420px, calc(100vw - 24px));
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 10px; border-radius: 20px;
+  background: color-mix(in oklab, var(--bg) 90%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid color-mix(in oklab, var(--primary) 40%, var(--line)); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+  animation: restIn 0.35s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+@keyframes restIn { from { opacity: 0; transform: translateY(16px) scale(0.97); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) { .rest-timer { left: 12px; right: 12px; width: auto; bottom: calc(86px + env(safe-area-inset-bottom)); } }
+.rest-ring { position: relative; flex: none; width: 54px; height: 54px; border: 0; padding: 0; background: none; cursor: pointer; color: var(--text); touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.rest-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.rest-ring-track { fill: none; stroke: var(--line); stroke-width: 4; }
+.rest-ring-bar { fill: none; stroke: var(--primary); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
+.rest-ring b { position: relative; font-family: var(--font-display); font-size: 14px; font-weight: 800; }
+.rest-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rest-info b { font-size: 14px; }
+.rest-info span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rest-actions { display: flex; gap: 6px; flex: none; }
+.rest-btn { height: 36px; min-width: 42px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 700 13px var(--font-body); cursor: pointer; }
+.rest-btn.primary { background: var(--primary); border-color: transparent; color: #fff; }
+.rest-mini { position: absolute; top: -10px; right: -6px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.rest-mini + .rest-mini { right: 24px; }
+.rest-timer.ending { border-color: var(--primary); animation: restPulse 0.5s ease-in-out infinite alternate; }
+.rest-timer.ending .rest-ring b { color: var(--primary); }
+@keyframes restPulse { from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 50%, transparent); } to { box-shadow: 0 0 0 8px color-mix(in oklab, var(--primary) 0%, transparent); } }
+.rest-timer.done { border-color: var(--ok); background: color-mix(in oklab, var(--ok) 14%, var(--bg)); }
+.rest-timer.done .rest-ring-track { stroke: var(--ok); }
+.rest-timer.done .rest-ring b { color: var(--ok); font-size: 20px; }
+.rest-timer.done .rest-info b { color: var(--ok); font-size: 16px; }
+@media (max-width: 420px) {
+  .rest-timer { flex-wrap: wrap; gap: 8px 12px; }
+  .rest-actions { width: 100%; }
+  .rest-btn { flex: 1; }
+}
+
+.rest-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rest-option { height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 800 16px var(--font-display); cursor: pointer; }
+.rest-option.on, .rest-option:hover { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+
+.help-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.help-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.help-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 800 13px var(--font-display); color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
+.help-steps b { font-size: 14px; }
+.help-steps p { margin: 3px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.help-tips { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: var(--surface); font-size: 13px; line-height: 1.45; }
+.help-tips p { margin: 0; }
+.help-tips p + p { margin-top: 6px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .rest-timer, .rest-timer.ending, .sets-tip { animation: none; } }
