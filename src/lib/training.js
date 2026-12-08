@@ -305,6 +305,14 @@ export const EXTRA_PRESETS = ['Fútbol', 'Pádel', 'Tenis', 'Ciclismo', 'Trekkin
 
 export const extrasOn = (extras, iso) => extras.filter((e) => e.done_on === iso)
 
+// Clases y deportes fijos: extras con días fijos. No son rutinas, no cuentan
+// para el cumplimiento: solo se ofrecen para anotarlas con un toque.
+export const fixedActiveOn = (f, iso) => f.start_on <= iso && (!f.archived_on || iso < f.archived_on)
+export const fixedExtrasOn = (fixed, iso) => (fixed ?? []).filter((f) => fixedActiveOn(f, iso) && f.weekdays.includes(weekdayOf(iso)))
+/** El extra anotado desde esa clase ese día (por id; si falta la columna, por nombre). */
+export const loggedFixed = (dayExtras, f) =>
+  dayExtras.find((x) => x.fixed_extra_id === f.id) ?? dayExtras.find((x) => !x.fixed_extra_id && x.name.trim().toLowerCase() === f.name.trim().toLowerCase())
+
 // ------------------------------------------------------------ planes
 /** Plan vigente o próximo (el activo que aún no se termina). */
 export function currentPlan(plans, today = todayISO()) {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { REST_OPTIONS, fmtRest } from '../lib/restTimer'
+import FixedExtrasCard from '../components/FixedExtras'
 import { useSearchParams } from 'react-router-dom'
 import { useConfirm } from '../components/ConfirmDialog'
 import { IconChevDown, IconChevUp, IconDumbbell, IconEdit, IconPlus, IconTrash } from '../components/Icons'
@@ -138,6 +139,7 @@ export default function Rutinas() {
           })}
             </div>
           ))}
+          <FixedExtrasCard />
           {archived.length > 0 && (
             <details className="card">
               <summary className="card-title" style={{ cursor: 'pointer' }}>Archivadas ({archived.length})</summary>

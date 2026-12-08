@@ -13,7 +13,7 @@ import { useTraining } from '../context/TrainingContext'
 import { pct } from '../lib/format'
 import {
   WEEK_ORDER, WEEKDAYS, addDays, canEditDate, dayStats, dayStatus, daysInMonth, doneKey,
-  PAUSE_REASONS, fromISO, longDate, monthLabel, monthStart, shiftMonth
+  PAUSE_REASONS, fixedExtrasOn, fromISO, longDate, monthLabel, monthStart, shiftMonth
 } from '../lib/training'
 
 const STATUS_LABEL = { complete: 'Completo', partial: 'Incompleto', missed: 'No realizado', pending: 'Pendiente', planned: 'Programado', rest: 'Descanso', paused: 'En pausa', rescued: 'Salvado con actividad extra' }
@@ -64,6 +64,7 @@ function StreakCard({ progress, routines }) {
 
 // ------------------------------------------------------------ calendario mensual
 function MonthCalendar({ view, setView, selected, setSelected, routines, extras, done, today }) {
+  const { fixedExtras } = useTraining()
   const cells = useMemo(() => {
     const first = monthStart(view.year, view.month)
     const lead = WEEK_ORDER.indexOf(fromISO(first).getDay())
@@ -73,10 +74,10 @@ function MonthCalendar({ view, setView, selected, setSelected, routines, extras,
     for (let d = 0; d < daysInMonth(view.year, view.month); d++) {
       const iso = addDays(first, d)
       const stats = dayStats(routines, done, iso)
-      out.push({ iso, day: d + 1, stats, status: dayStatus(stats, iso, today, extraDays.has(iso)), extras: extraDays.get(iso) ?? 0 })
+      out.push({ iso, day: d + 1, stats, status: dayStatus(stats, iso, today, extraDays.has(iso)), extras: extraDays.get(iso) ?? 0, fixed: fixedExtrasOn(fixedExtras, iso).length })
     }
     return out
-  }, [view, routines, extras, done, today])
+  }, [view, routines, extras, done, today, fixedExtras])
 
   return (
     <div className="card">
@@ -100,7 +101,7 @@ function MonthCalendar({ view, setView, selected, setSelected, routines, extras,
               aria-label={`${longDate(c.iso)}: ${STATUS_LABEL[c.status]}${c.stats.total ? `, ${c.stats.done} de ${c.stats.total}` : ''}${c.extras ? `, ${c.extras} actividad${c.extras === 1 ? '' : 'es'} extra` : ''}`}
               aria-pressed={c.iso === selected}
             >
-              {c.extras > 0 && <span className="cal-extra" aria-hidden="true" />}
+              {c.extras > 0 ? <span className="cal-extra" aria-hidden="true" /> : c.fixed > 0 && <span className="cal-extra planned" aria-hidden="true" />}
               {c.status === 'paused' && <span className="cal-pause" aria-hidden="true">{PAUSE_REASONS[c.stats.paused[0].pause.reason]?.emoji}</span>}
               <span className="cal-num">{c.day}</span>
               <span className="cal-dots">
@@ -116,6 +117,7 @@ function MonthCalendar({ view, setView, selected, setSelected, routines, extras,
         <span className="legend-item"><span className="cal-key st-missed" />No realizado</span>
         <span className="legend-item"><span className="cal-key is-today" />Hoy</span>
         <span className="legend-item"><span className="cal-key key-extra" />Actividad extra</span>
+        {cells.some((c) => c?.fixed && !c.extras) && <span className="legend-item"><span className="cal-key key-extra planned" />Clase fija (opcional)</span>}
         {cells.some((c) => c?.status === 'paused') && <span className="legend-item"><span className="cal-key st-paused" />En pausa</span>}
         {cells.some((c) => c?.status === 'rescued') && <span className="legend-item"><span className="cal-key st-rescued" />Salvado con extra</span>}
       </div>

@@ -25,6 +25,7 @@ export function TrainingProvider({ children }) {
   const [extras, setExtras] = useState(null)
   const [plans, setPlans] = useState([])
   const [pauses, setPauses] = useState([])
+  const [fixedExtras, setFixedExtras] = useState([])
   const [done, setDone] = useState(() => new Set())
   const [error, setError] = useState(null)
   const [today, setToday] = useState(todayISO)
@@ -43,7 +44,7 @@ export function TrainingProvider({ children }) {
   const load = useCallback(async () => {
     if (!user) return
     try {
-      const [r, s, i, g, e, x, pl, pa] = await Promise.all([
+      const [r, s, i, g, e, x, pl, pa, fx] = await Promise.all([
         fetchAll(() => supabase.from('routines').select('*').order('created_at')),
         fetchAll(() => supabase.from('routine_schedules').select('*').order('valid_from')),
         fetchAll(() => supabase.from('routine_items').select('*').order('position')),
@@ -53,7 +54,9 @@ export function TrainingProvider({ children }) {
         fetchAll(() => supabase.from('extra_activities').select('*').order('done_on')).catch(() => []),
         // Planes y pausas (0004_plans_pauses.sql): opcionales hasta correr la migración
         fetchAll(() => supabase.from('plans').select('*').order('start_on')).catch(() => []),
-        fetchAll(() => supabase.from('pauses').select('*').order('start_on')).catch(() => [])
+        fetchAll(() => supabase.from('pauses').select('*').order('start_on')).catch(() => []),
+        // Clases fijas (0007_fixed_extras.sql): opcionales hasta correr la migración
+        fetchAll(() => supabase.from('fixed_extras').select('*').order('created_at')).catch(() => [])
       ])
       const list = r.map((x) => ({
         ...x,
@@ -71,6 +74,7 @@ export function TrainingProvider({ children }) {
       setExtras(x)
       setPlans(pl)
       setPauses(pa)
+      setFixedExtras(fx)
       setDone(new Set(c.map((x) => doneKey(x.item_id, x.done_on))))
       setError(null)
     } catch (err) {
@@ -110,8 +114,8 @@ export function TrainingProvider({ children }) {
   const progress = useMemo(() => (routines ? progressHistory(routines, done, today, extras ?? []) : null), [routines, done, today, extras])
 
   const value = useMemo(
-    () => ({ routines, goals, extras, plans, pauses, done, error, today, progress, reload: load, toggle }),
-    [routines, goals, extras, plans, pauses, done, error, today, progress, load, toggle]
+    () => ({ routines, goals, extras, plans, pauses, fixedExtras, done, error, today, progress, reload: load, toggle }),
+    [routines, goals, extras, plans, pauses, fixedExtras, done, error, today, progress, load, toggle]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
