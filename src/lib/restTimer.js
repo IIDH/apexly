@@ -66,6 +66,7 @@ export const setRestEnabled = (routineId, on) => safe(() => (on ? localStorage.s
 /** Descanso elegido para el ejercicio en este teléfono; si no, el de la rutina. */
 export const restFor = (item) => safe(() => Number(localStorage.getItem(secKey(item.id))), 0) || Number(item.rest_sec) || 0
 export const rememberRest = (itemId, seconds) => safe(() => localStorage.setItem(secKey(itemId), String(seconds)))
+export const forgetRest = (itemId) => safe(() => localStorage.removeItem(secKey(itemId)))
 
 export const fmtRest = (s) => {
   const sec = Math.max(Math.ceil(s), 0)

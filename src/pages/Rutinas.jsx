@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { REST_OPTIONS, fmtRest } from '../lib/restTimer'
+import { REST_OPTIONS, fmtRest, forgetRest } from '../lib/restTimer'
 import FixedExtrasCard from '../components/FixedExtras'
 import { useSearchParams } from 'react-router-dom'
 import { useConfirm } from '../components/ConfirmDialog'
@@ -248,6 +248,8 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
           : await supabase.from('routine_items').insert({ routine_id: routineId, ...fields, created_on: itemsFrom })
         if (res.error) throw res.error
       }
+      // Un descanso cambiado en la rutina manda sobre el que se eligió en el teléfono
+      for (const it of items) if (it.id && String(it.rest ?? '') !== String(initial.items.find((x) => x.id === it.id)?.rest ?? '')) forgetRest(it.id)
       notify(form.id ? 'Rutina actualizada' : 'Rutina creada')
       onDone()
     } catch (err) {

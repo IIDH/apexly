@@ -538,3 +538,8 @@ body:not([data-theme='dark']) .summit-stars circle { fill: #ffb020; opacity: 0.6
 
 .cal-extra.planned { border-bottom-color: color-mix(in oklab, var(--extra) 45%, transparent); }
 .cal-key.key-extra.planned { opacity: 0.45; }
+
+/* cambiar el descanso */
+.rest-change { border: 0; background: var(--primary-soft); color: var(--primary); font: 700 11px var(--font-body); padding: 3px 8px; border-radius: 999px; cursor: pointer; }
+.set-rest { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; border-radius: 4px; }
+.set-rest:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

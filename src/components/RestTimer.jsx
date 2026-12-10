@@ -116,9 +116,12 @@ export default function RestTimer() {
           onPointerLeave={endPress}
           onPointerCancel={endPress}
           onContextMenu={(e) => e.preventDefault()}
-          onClick={() => { if (press.current.long) press.current.long = false }}
-          aria-label="Mantén presionado para cambiar el descanso de este ejercicio"
-          title="Mantén presionado para cambiar el tiempo"
+          onClick={() => {
+            if (press.current.long) return (press.current.long = false)
+            if (!t.done) setPicking(true)
+          }}
+          aria-label="Cambiar el tiempo de descanso de este ejercicio"
+          title="Toca para cambiar el tiempo"
         >
           <svg viewBox="0 0 50 50" aria-hidden="true">
             <circle cx="25" cy="25" r={R} className="rest-ring-track" />
@@ -130,7 +133,7 @@ export default function RestTimer() {
           {t.done ? (
             <><b>¡A la serie {Math.min(t.setNo + 1, t.sets)}!</b><span>{t.itemName}</span></>
           ) : (
-            <><b>Descanso</b><span>{t.itemName} · serie {t.setNo + 1} de {t.sets} a continuación</span></>
+            <><b className="row" style={{ gap: 8 }}>Descanso <button type="button" className="rest-change" onClick={() => setPicking(true)}>Cambiar tiempo</button></b><span>{t.itemName} · serie {t.setNo + 1} de {t.sets} a continuación</span></>
           )}
         </div>
         {!t.done && (
@@ -171,7 +174,7 @@ export function RestPicker({ itemName, current, onPick, onClose }) {
   return (
     <Sheet
       title={`Descanso para ${itemName}`}
-      subtitle="Se usará en cada serie de este ejercicio. Puedes cambiarlo manteniendo presionado el temporizador."
+      subtitle="Se usará en cada serie de este ejercicio. Si te equivocas, toca el reloj o el tiempo bajo el ejercicio para cambiarlo."
       onClose={onClose}
     >
       <div className="rest-options">
@@ -201,7 +204,7 @@ export function RestHelp({ onClose, intro = false }) {
         <li><span className="help-num">1</span><div><b>Toca el ejercicio al terminar cada serie.</b><p>La burbuja cuenta las series que llevas. En la última, el ejercicio se marca ✓ solo.</p></div></li>
         <li><span className="help-num">2</span><div><b>El descanso parte solo.</b><p>Con ⏱ Descanso encendido en la rutina, cada serie inicia la cuenta regresiva. Después de la última serie no hay descanso.</p></div></li>
         <li><span className="help-num">3</span><div><b>Elige el tiempo una sola vez.</b><p>La primera vez te pregunta cuánto descansar en ese ejercicio y lo recuerda. También puedes dejarlo fijo en la rutina, junto a las series.</p></div></li>
-        <li><span className="help-num">4</span><div><b>Ajusta sobre la marcha.</b><p><b>−15 / +15</b> cambian el descanso de ahora, <b>Saltar</b> lo termina y <b>mantener presionado el anillo</b> cambia el tiempo de ese ejercicio.</p></div></li>
+        <li><span className="help-num">4</span><div><b>Ajusta sobre la marcha.</b><p><b>−15 / +15</b> cambian solo el descanso de ahora y <b>Saltar</b> lo termina. ¿Elegiste mal el tiempo? <b>Toca el reloj</b> (o “Cambiar tiempo”) y el descanso se reinicia con el nuevo, que queda guardado para ese ejercicio. Fuera del descanso, toca el <b>⏱</b> bajo el ejercicio.</p></div></li>
         <li><span className="help-num">5</span><div><b>Te avisa al terminar.</b><p>Vibra suave a los 3 segundos y fuerte con un pitido al final. La pantalla se mantiene encendida mientras corre.</p></div></li>
       </ol>
       <div className="help-tips">

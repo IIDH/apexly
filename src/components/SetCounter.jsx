@@ -105,7 +105,31 @@ export default function SetCheckRow({ item, iso, checked, editable, missed, onTo
         <span className="check-name">{item.name}</span>
         <span className="check-detail">
           {counting ? <b className="set-progress">{count} de {sets} series</b> : `${sets} series`}
-          {restOn && <span className="set-rest"> · ⏱ {rest ? fmtRest(rest) : 'elige descanso'}</span>}
+          {restOn && (
+            <>
+              {' · '}
+              <span
+                className="set-rest"
+                role="button"
+                tabIndex={editable ? 0 : -1}
+                title="Cambiar el descanso de este ejercicio"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (editable) setPicking('edit')
+                }}
+                onKeyDown={(e) => {
+                  if (editable && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setPicking('edit')
+                  }
+                }}
+              >
+                ⏱ {rest ? fmtRest(rest) : 'elige descanso'}
+              </span>
+            </>
+          )}
           {item.detail ? ` · ${item.detail}` : ''}
         </span>
       </span>
@@ -113,11 +137,14 @@ export default function SetCheckRow({ item, iso, checked, editable, missed, onTo
     {picking != null && (
       <RestPicker
         itemName={item.name}
-        current={0}
+        current={restFor(item)}
         onClose={() => setPicking(null)}
         onPick={(seconds) => {
           rememberRest(item.id, seconds)
-          restTimer.start({ itemId: item.id, itemName: item.name, setNo: picking, sets, seconds })
+          const running = restTimer.get()
+          if (picking !== 'edit') restTimer.start({ itemId: item.id, itemName: item.name, setNo: picking, sets, seconds })
+          // Si ya corría el descanso de este ejercicio, se reinicia con el tiempo nuevo
+          else if (running && !running.done && running.itemId === item.id) restTimer.start({ ...running, seconds })
           setPicking(null)
         }}
       />
