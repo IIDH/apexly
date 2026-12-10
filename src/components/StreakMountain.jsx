@@ -75,6 +75,147 @@ const LEGS = PEAKS.map((b, i) => {
   return `M${a.x},${a.y + 3} C${a.x + 24},${a.y + 26} ${s.x - 34},${s.y - 8} ${s.x},${s.y - 8} S${b.x - 30},${b.y + 40} ${b.x},${b.y + 3}`
 })
 
+/**
+ * Dibujo de la cordillera (cielo, roca con relieve, ruta, banderas y escalador).
+ * Se usa en la tarjeta de racha y en el póster para compartir.
+ *   pos        posición continua del escalador (0 = campamento, 7 = Apex)
+ *   viewW      ancho de la ventana que sigue al escalador (el mundo mide 1440)
+ */
+export function MountainArt({ pos, conquered, recordPeaks = 0, planting = null, atApex = false, lit = true, viewW = VIEW, follow = 0.42, className = 'summit-svg', label, preserve = 'xMidYMax slice' }) {
+  const uid = useId().replace(/:/g, '')
+  const legRefs = useRef([])
+  const [lens, setLens] = useState([])
+  useLayoutEffect(() => {
+    setLens(legRefs.current.map((el) => (el ? el.getTotalLength() : 0)))
+  }, [])
+  const pointAt = (p) => {
+    const i = Math.max(0, Math.min(LEGS.length - 1, Math.floor(p === LEGS.length ? LEGS.length - 1 : p)))
+    const t = p >= LEGS.length ? 1 : p - i
+    const el = legRefs.current[i]
+    if (!el || !lens[i]) return i === 0 && t === 0 ? CAMP : PEAKS[Math.min(i, PEAKS.length - 1)]
+    return el.getPointAtLength(lens[i] * Math.max(0, Math.min(1, t)))
+  }
+  const marker = pointAt(pos)
+  // La vista sigue al escalador (y muestra la cumbre siguiente)
+  const offset = Math.max(0, Math.min(WORLD - viewW, marker.x - viewW * follow))
+  const peakTitle = (i) => levelTitle(PEAK_LEVELS[i])
+  const VIEW_W = viewW
+
+  return (
+        <svg className={className} viewBox={`0 0 ${VIEW_W} 300`} preserveAspectRatio={preserve} role="img" aria-label={label}>
+          <defs>
+            <linearGradient id={`sky${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: 'var(--sm-sky1)' }} />
+              <stop offset="0.7" style={{ stopColor: 'var(--sm-sky2)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--sm-sky3)' }} />
+            </linearGradient>
+            <radialGradient id={`glow${uid}`} cx="0.75" cy="0.05" r="0.6">
+              <stop offset="0" style={{ stopColor: 'var(--sm-glow-c)', stopOpacity: 'var(--sm-glow)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--sm-glow-c)', stopOpacity: 0 }} />
+            </radialGradient>
+            <linearGradient id={`rock${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: 'var(--sm-rock1)' }} />
+              <stop offset="0.35" style={{ stopColor: 'var(--sm-rock2)' }} />
+              <stop offset="0.7" style={{ stopColor: 'var(--sm-rock3)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--sm-rock4)' }} />
+            </linearGradient>
+            <linearGradient id={`back${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: 'var(--sm-back1)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--sm-back2)' }} />
+            </linearGradient>
+            <linearGradient id={`shade${uid}`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" style={{ stopColor: 'var(--sm-shade)', stopOpacity: 0.1 }} />
+              <stop offset="1" style={{ stopColor: 'var(--sm-shade)', stopOpacity: 'var(--sm-shade-o)' }} />
+            </linearGradient>
+            <linearGradient id={`fog${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: 'var(--sm-bg)', stopOpacity: 0 }} />
+              <stop offset="1" style={{ stopColor: 'var(--sm-bg)', stopOpacity: 0.95 }} />
+            </linearGradient>
+            {/* Relieve de roca: ruido fractal con luz principal y contraluz */}
+            <filter id={`relief${uid}`} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.008 0.03" numOctaves="6" seed="11" result="n" />
+              <feDiffuseLighting in="n" style={{ lightingColor: 'var(--sm-key)' }} surfaceScale="9" result="key">
+                <feDistantLight azimuth="225" elevation="32" />
+              </feDiffuseLighting>
+              <feDiffuseLighting in="n" style={{ lightingColor: 'var(--sm-rim)' }} surfaceScale="9" result="rim">
+                <feDistantLight azimuth="20" elevation="18" />
+              </feDiffuseLighting>
+              <feComposite in="key" in2="rim" operator="arithmetic" k2="0.85" k3="0.4" result="light" />
+              <feComposite in="SourceGraphic" in2="light" operator="arithmetic" k1="1.55" k2="0.1" k3="0.05" result="lit" />
+              <feComposite in="lit" in2="SourceAlpha" operator="in" />
+            </filter>
+            <filter id={`soft${uid}`}><feGaussianBlur stdDeviation="10" /></filter>
+            <filter id={`neon${uid}`} x="-20%" y="-50%" width="140%" height="200%">
+              <feGaussianBlur stdDeviation="3.2" result="b" />
+              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <radialGradient id={`dot${uid}`}>
+              <stop offset="0" stopColor="#fff3e6" />
+              <stop offset="0.35" style={{ stopColor: 'var(--sm-accent-2)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--sm-accent)', stopOpacity: 0 }} />
+            </radialGradient>
+          </defs>
+
+          <rect width={VIEW_W} height="300" fill={`url(#sky${uid})`} />
+          <rect width={VIEW_W} height="300" fill={`url(#glow${uid})`} />
+          {atApex && <g className="summit-stars">{Array.from({ length: 24 }, (_, i) => <circle key={i} cx={rnd(i + 5) * VIEW_W} cy={rnd(i + 50) * 110} r={rnd(i + 90) * 1.3 + 0.4} style={{ animationDelay: `${rnd(i) * 3}s` }} />)}</g>}
+
+          <g className="summit-world" style={{ transform: `translateX(${-offset}px)` }}>
+            <g className="summit-terrain">
+              <path d={BACK} fill={`url(#back${uid})`} filter={`url(#relief${uid})`} opacity="0.75" />
+              <ellipse cx={WORLD / 2} cy="220" rx={WORLD / 2} ry="26" style={{ fill: 'var(--sm-mist)', opacity: 'var(--sm-mist-o)' }} filter={`url(#soft${uid})`} />
+              <path d={RANGE} fill={`url(#rock${uid})`} filter={`url(#relief${uid})`} />
+              {SHADES.map((d) => <path key={d} d={d} fill={`url(#shade${uid})`} />)}
+              {RIDGES.map((d) => <path key={d} d={d} fill="none" style={{ stroke: 'var(--sm-ridge)', strokeOpacity: 'var(--sm-ridge-o)' }} strokeWidth="0.9" strokeLinejoin="round" strokeLinecap="round" />)}
+              {PEAKS.map((p, i) => <path key={i} d={`M${p.x - 7},${p.y + 11} L${p.x},${p.y} L${p.x + 7},${p.y + 9} L${p.x + 2},${p.y + 15} Z`} style={{ fill: 'var(--sm-snow)', opacity: 'var(--sm-snow-o)' }} />)}
+            </g>
+
+            {/* Campamento base */}
+            <g transform={`translate(${CAMP.x} ${CAMP.y})`} className="summit-camp">
+              <path d="M-9,0 L0,-12 L9,0 Z" style={{ fill: 'var(--sm-accent)' }} opacity="0.85" />
+              <path d="M-2.5,0 L0,-4 L2.5,0 Z" fill="#000" opacity="0.4" />
+            </g>
+
+            {/* Ruta: tramos punteados y lo recorrido en naranja luminoso */}
+            {LEGS.map((d, i) => (
+              <path key={`b${i}`} ref={(el) => (legRefs.current[i] = el)} d={d} fill="none" style={{ stroke: 'var(--sm-accent)' }} strokeOpacity="0.28" strokeWidth="1.8" strokeDasharray="3 6" strokeLinecap="round" />
+            ))}
+            {lens.length > 0 && LEGS.map((d, i) => {
+              const t = Math.max(0, Math.min(1, pos - i))
+              if (t <= 0) return null
+              return <path key={`g${i}`} d={d} fill="none" style={{ stroke: 'var(--sm-accent)' }} strokeWidth="2.6" strokeLinecap="round" filter={`url(#neon${uid})`} strokeDasharray={`${lens[i]} ${lens[i]}`} strokeDashoffset={lens[i] * (1 - t)} />
+            })}
+
+            {/* Cumbres: bandera encendida (conquistada), de récord o pendiente */}
+            {PEAKS.map((p, i) => {
+              const done = i < conquered
+              const record = !done && i < recordPeaks
+              const apex = i === PEAKS.length - 1
+              return (
+                <g key={i} transform={`translate(${p.x} ${p.y})`} className={`peak ${done ? 'done' : record ? 'record' : 'todo'} ${planting === i ? 'planting' : ''} ${apex ? 'apex' : ''}`}>
+                  {planting === i && <circle className="peak-burst" r="6" />}
+                  <g className="peak-flag">
+                    <line x1="0" y1="0" x2="0" y2={apex ? -26 : -18} strokeWidth="1.5" />
+                    <path d={apex ? 'M0,-26 L18,-20 L0,-14 Z' : 'M0,-18 L12,-14 L0,-10 Z'} />
+                  </g>
+                  <text y={apex ? -32 : -24} textAnchor="middle" className="peak-label">{apex ? 'APEX' : peakTitle(i)}</text>
+                </g>
+              )
+            })}
+
+            {/* Escalador */}
+            {lens.length > 0 && (
+              <g className={`summit-marker ${lit ? 'lit' : ''}`} transform={`translate(${marker.x} ${marker.y})`}>
+                <circle r="16" fill={`url(#dot${uid})`} className="summit-marker-halo" />
+                <circle r="5.2" fill="#fff6ec" style={{ stroke: 'var(--sm-accent)' }} strokeWidth="2" />
+              </g>
+            )}
+          </g>
+          <rect y="236" width={VIEW_W} height="64" fill={`url(#fog${uid})`} />
+        </svg>
+  )
+}
+
 const easeOut = (t) => 1 - Math.pow(1 - t, 3)
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const monthName = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('es', { month: 'long' })
@@ -89,9 +230,6 @@ export default function StreakMountain({ progress, routines }) {
   const { user, profile, reloadProfile } = useApp()
   const { raw, level, best, weekly: w, expedition, stars, base, summits } = useLevel()
   const celebrate = useCelebrate()
-  const uid = useId().replace(/:/g, '')
-  const legRefs = useRef([])
-  const [lens, setLens] = useState([])
 
   const current = progress?.current
   const ratio = current?.ratio ?? null
@@ -172,21 +310,6 @@ export default function StreakMountain({ progress, routines }) {
     celebrate({ kind: 'expedition', stars: stars + 1 })
   }
 
-  useLayoutEffect(() => {
-    setLens(legRefs.current.map((el) => (el ? el.getTotalLength() : 0)))
-  }, [])
-  const pointAt = (pos) => {
-    const i = Math.max(0, Math.min(LEGS.length - 1, Math.floor(pos === LEGS.length ? LEGS.length - 1 : pos)))
-    const t = pos >= LEGS.length ? 1 : pos - i
-    const el = legRefs.current[i]
-    if (!el || !lens[i]) return i === 0 && t === 0 ? CAMP : PEAKS[Math.min(i, PEAKS.length - 1)]
-    return el.getPointAtLength(lens[i] * Math.max(0, Math.min(1, t)))
-  }
-  const marker = pointAt(shown)
-  // La vista sigue al escalador (y muestra la cumbre siguiente)
-  const offset = Math.max(0, Math.min(WORLD - VIEW, marker.x - VIEW * 0.42))
-
-  const peakTitle = (i) => levelTitle(PEAK_LEVELS[i])
   const starTxt = stars ? ` ${'★'.repeat(Math.min(stars, 5))}${stars > 5 ? `×${stars}` : ''}` : ''
   const monthLeft = remaining?.needed ?? 0
   const today = todayISO()
@@ -211,117 +334,15 @@ export default function StreakMountain({ progress, routines }) {
   return (
     <div className={`card summit-card exp-${((expedition - 1) % 4) + 1} ${c.atApex ? 'is-apex' : ''}`}>
       <div className="summit-scene">
-        <svg className="summit-svg" viewBox={`0 0 ${VIEW} 300`} preserveAspectRatio="xMidYMax slice" role="img" aria-label={`Expedición ${expedition}: ${c.atApex ? 'en la cima de Apex' : `rumbo a ${c.nextTitle}, ${Math.round(c.frac * 100)} % del tramo`}`}>
-          <defs>
-            <linearGradient id={`sky${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--sm-sky1)' }} />
-              <stop offset="0.7" style={{ stopColor: 'var(--sm-sky2)' }} />
-              <stop offset="1" style={{ stopColor: 'var(--sm-sky3)' }} />
-            </linearGradient>
-            <radialGradient id={`glow${uid}`} cx="0.75" cy="0.05" r="0.6">
-              <stop offset="0" style={{ stopColor: 'var(--sm-glow-c)', stopOpacity: 'var(--sm-glow)' }} />
-              <stop offset="1" style={{ stopColor: 'var(--sm-glow-c)', stopOpacity: 0 }} />
-            </radialGradient>
-            <linearGradient id={`rock${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--sm-rock1)' }} />
-              <stop offset="0.35" style={{ stopColor: 'var(--sm-rock2)' }} />
-              <stop offset="0.7" style={{ stopColor: 'var(--sm-rock3)' }} />
-              <stop offset="1" style={{ stopColor: 'var(--sm-rock4)' }} />
-            </linearGradient>
-            <linearGradient id={`back${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--sm-back1)' }} />
-              <stop offset="1" style={{ stopColor: 'var(--sm-back2)' }} />
-            </linearGradient>
-            <linearGradient id={`shade${uid}`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" style={{ stopColor: 'var(--sm-shade)', stopOpacity: 0.1 }} />
-              <stop offset="1" style={{ stopColor: 'var(--sm-shade)', stopOpacity: 'var(--sm-shade-o)' }} />
-            </linearGradient>
-            <linearGradient id={`fog${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--sm-bg)', stopOpacity: 0 }} />
-              <stop offset="1" style={{ stopColor: 'var(--sm-bg)', stopOpacity: 0.95 }} />
-            </linearGradient>
-            {/* Relieve de roca: ruido fractal con luz principal y contraluz */}
-            <filter id={`relief${uid}`} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-              <feTurbulence type="fractalNoise" baseFrequency="0.008 0.03" numOctaves="6" seed="11" result="n" />
-              <feDiffuseLighting in="n" style={{ lightingColor: 'var(--sm-key)' }} surfaceScale="9" result="key">
-                <feDistantLight azimuth="225" elevation="32" />
-              </feDiffuseLighting>
-              <feDiffuseLighting in="n" style={{ lightingColor: 'var(--sm-rim)' }} surfaceScale="9" result="rim">
-                <feDistantLight azimuth="20" elevation="18" />
-              </feDiffuseLighting>
-              <feComposite in="key" in2="rim" operator="arithmetic" k2="0.85" k3="0.4" result="light" />
-              <feComposite in="SourceGraphic" in2="light" operator="arithmetic" k1="1.55" k2="0.1" k3="0.05" result="lit" />
-              <feComposite in="lit" in2="SourceAlpha" operator="in" />
-            </filter>
-            <filter id={`soft${uid}`}><feGaussianBlur stdDeviation="10" /></filter>
-            <filter id={`neon${uid}`} x="-20%" y="-50%" width="140%" height="200%">
-              <feGaussianBlur stdDeviation="3.2" result="b" />
-              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-            <radialGradient id={`dot${uid}`}>
-              <stop offset="0" stopColor="#fff3e6" />
-              <stop offset="0.35" style={{ stopColor: 'var(--sm-accent-2)' }} />
-              <stop offset="1" style={{ stopColor: 'var(--sm-accent)', stopOpacity: 0 }} />
-            </radialGradient>
-          </defs>
-
-          <rect width={VIEW} height="300" fill={`url(#sky${uid})`} />
-          <rect width={VIEW} height="300" fill={`url(#glow${uid})`} />
-          {c.atApex && <g className="summit-stars">{Array.from({ length: 24 }, (_, i) => <circle key={i} cx={rnd(i + 5) * VIEW} cy={rnd(i + 50) * 110} r={rnd(i + 90) * 1.3 + 0.4} style={{ animationDelay: `${rnd(i) * 3}s` }} />)}</g>}
-
-          <g className="summit-world" style={{ transform: `translateX(${-offset}px)` }}>
-            <g className="summit-terrain">
-              <path d={BACK} fill={`url(#back${uid})`} filter={`url(#relief${uid})`} opacity="0.75" />
-              <ellipse cx={WORLD / 2} cy="220" rx={WORLD / 2} ry="26" style={{ fill: 'var(--sm-mist)', opacity: 'var(--sm-mist-o)' }} filter={`url(#soft${uid})`} />
-              <path d={RANGE} fill={`url(#rock${uid})`} filter={`url(#relief${uid})`} />
-              {SHADES.map((d) => <path key={d} d={d} fill={`url(#shade${uid})`} />)}
-              {RIDGES.map((d) => <path key={d} d={d} fill="none" style={{ stroke: 'var(--sm-ridge)', strokeOpacity: 'var(--sm-ridge-o)' }} strokeWidth="0.9" strokeLinejoin="round" strokeLinecap="round" />)}
-              {PEAKS.map((p, i) => <path key={i} d={`M${p.x - 7},${p.y + 11} L${p.x},${p.y} L${p.x + 7},${p.y + 9} L${p.x + 2},${p.y + 15} Z`} style={{ fill: 'var(--sm-snow)', opacity: 'var(--sm-snow-o)' }} />)}
-            </g>
-
-            {/* Campamento base */}
-            <g transform={`translate(${CAMP.x} ${CAMP.y})`} className="summit-camp">
-              <path d="M-9,0 L0,-12 L9,0 Z" style={{ fill: 'var(--sm-accent)' }} opacity="0.85" />
-              <path d="M-2.5,0 L0,-4 L2.5,0 Z" fill="#000" opacity="0.4" />
-            </g>
-
-            {/* Ruta: tramos punteados y lo recorrido en naranja luminoso */}
-            {LEGS.map((d, i) => (
-              <path key={`b${i}`} ref={(el) => (legRefs.current[i] = el)} d={d} fill="none" style={{ stroke: 'var(--sm-accent)' }} strokeOpacity="0.28" strokeWidth="1.8" strokeDasharray="3 6" strokeLinecap="round" />
-            ))}
-            {lens.length > 0 && LEGS.map((d, i) => {
-              const t = Math.max(0, Math.min(1, shown - i))
-              if (t <= 0) return null
-              return <path key={`g${i}`} d={d} fill="none" style={{ stroke: 'var(--sm-accent)' }} strokeWidth="2.6" strokeLinecap="round" filter={`url(#neon${uid})`} strokeDasharray={`${lens[i]} ${lens[i]}`} strokeDashoffset={lens[i] * (1 - t)} />
-            })}
-
-            {/* Cumbres: bandera encendida (conquistada), de récord o pendiente */}
-            {PEAKS.map((p, i) => {
-              const done = i < c.conquered
-              const record = !done && i < c.recordPeaks
-              const apex = i === PEAKS.length - 1
-              return (
-                <g key={i} transform={`translate(${p.x} ${p.y})`} className={`peak ${done ? 'done' : record ? 'record' : 'todo'} ${planting === i ? 'planting' : ''} ${apex ? 'apex' : ''}`}>
-                  {planting === i && <circle className="peak-burst" r="6" />}
-                  <g className="peak-flag">
-                    <line x1="0" y1="0" x2="0" y2={apex ? -26 : -18} strokeWidth="1.5" />
-                    <path d={apex ? 'M0,-26 L18,-20 L0,-14 Z' : 'M0,-18 L12,-14 L0,-10 Z'} />
-                  </g>
-                  <text y={apex ? -32 : -24} textAnchor="middle" className="peak-label">{apex ? 'APEX' : peakTitle(i)}</text>
-                </g>
-              )
-            })}
-
-            {/* Escalador */}
-            {lens.length > 0 && (
-              <g className={`summit-marker ${level || w.lit ? 'lit' : ''}`} transform={`translate(${marker.x} ${marker.y})`}>
-                <circle r="16" fill={`url(#dot${uid})`} className="summit-marker-halo" />
-                <circle r="5.2" fill="#fff6ec" style={{ stroke: 'var(--sm-accent)' }} strokeWidth="2" />
-              </g>
-            )}
-          </g>
-          <rect y="236" width={VIEW} height="64" fill={`url(#fog${uid})`} />
-        </svg>
+        <MountainArt
+          pos={shown}
+          conquered={c.conquered}
+          recordPeaks={c.recordPeaks}
+          planting={planting}
+          atApex={c.atApex}
+          lit={!!(level || w.lit)}
+          label={`Expedición ${expedition}: ${c.atApex ? 'en la cima de Apex' : `rumbo a ${c.nextTitle}, ${Math.round(c.frac * 100)} % del tramo`}`}
+        />
 
         <div className="summit-head">
           <span className="summit-logo" aria-hidden="true"><IconLogo size={30} /></span>
