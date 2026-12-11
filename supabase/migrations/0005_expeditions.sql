@@ -2,7 +2,7 @@
 -- Apexly — expediciones (temporadas después de conquistar Apex)
 -- Ejecutar en Supabase → SQL Editor después de 0004_plans_pauses.sql.
 --
--- La montaña de niveles tiene 7 cumbres (Iniciado → Apex, 12 meses). Al llegar
+-- La montaña de niveles tiene 12 cumbres (una por mes, Determinado → Apex). Al llegar
 -- a Apex el usuario puede empezar una nueva expedición: otra montaña, los mismos
 -- títulos con una estrella de prestigio más.
 --   expedition       número de la expedición actual (1 = la primera)

@@ -9,7 +9,7 @@ import PageHead from '../components/PageHead'
 import { useTraining } from '../context/TrainingContext'
 import { pct } from '../lib/format'
 import {
-  APEX_LEVEL, EXTRA_BONUS_MAX, MONTH_THRESHOLD, PEAK_LEVELS, extraBonus, addDays, dayStats, doneKey, fromISO, levelTitle, monthShortLabel, monthStart, planFor, shiftMonth
+  APEX_LEVEL, EXTRA_BONUS_MAX, MONTH_THRESHOLD, PEAK_LEVELS, extraBonus, addDays, dayStats, doneKey, fromISO, levelAltitude, levelTitle, monthShortLabel, monthStart, planFor, shiftMonth
 } from '../lib/training'
 
 export default function Progreso() {
@@ -68,8 +68,9 @@ export default function Progreso() {
   const storyData = useMemo(() => ({
     level, title, stars, weekly: w, current, totalDone, best, expedition,
     extras: (extras ?? []).map(({ name, done_on, duration_min }) => ({ name, done_on, duration_min })),
-    name: profile?.full_name?.split(' ')[0] ?? null
-  }), [level, title, stars, w, current, totalDone, best, expedition, extras, profile?.full_name])
+    name: profile?.full_name?.split(' ')[0] ?? null,
+    since: profile?.training_since ?? null
+  }), [level, title, stars, w, current, totalDone, best, expedition, extras, profile?.full_name, profile?.training_since])
   const story$ = useStoryShare(storyData, notify)
 
   if (!routines) return <div className="skeleton" style={{ height: 420 }} />
@@ -87,7 +88,7 @@ export default function Progreso() {
 
       <div className="grid grid-4 dc-rise">
         <Kpi icon={IconFlame} label="Racha actual" value={!w.lit ? '—' : w.weeks ? `${w.weeks} ${w.weeks === 1 ? 'semana' : 'semanas'}` : 'Semana 1'} sub={w.lit ? `${w.days} ${w.days === 1 ? 'día entrenado' : 'días entrenados'}${w.rescued ? ` · ${w.rescued} salvado${w.rescued === 1 ? '' : 's'}` : ''}` : 'Entrena un día para encenderla'} tone={w.lit ? 'ok' : undefined} />
-        <Kpi icon={IconTrophy} label={`Nivel ${level}`} value={title} sub={next ? `Próximo hito: nivel ${next} (${levelTitle(next)})` : 'Llegaste a la cima'} tone={level ? 'ok' : undefined} />
+        <Kpi icon={IconTrophy} label={`Nivel ${level}`} value={title} sub={next ? `Próxima cumbre: ${levelTitle(next)} · ${levelAltitude(next)}` : 'Llegaste a la cima'} tone={level ? 'ok' : undefined} />
         <Kpi icon={IconCalendar} label="Este mes" value={current?.ratio != null ? pct(current.ratio) : '—'} sub={current ? `${current.daysComplete} de ${current.daysScheduled} días completos${current.bonus ? ` · +${pct(current.bonus)} extra` : ''}` : 'Sin rutinas programadas'} />
         <Kpi icon={IconChart} label="Mejor racha" value={`${w.best} ${w.best === 1 ? 'semana' : 'semanas'}`} sub={`Mejor nivel: ${best} · ${totalDone} ejercicios en total`} />
       </div>
@@ -117,11 +118,11 @@ export default function Progreso() {
             const isNext = next === l
             return (
               <div key={l} className={`range-peak ${on ? 'on' : ''} ${isNext ? 'next' : ''} ${l === APEX_LEVEL ? 'apex' : ''}`} title={on ? 'Conquistada' : isNext ? 'Tu próxima cumbre' : 'Por conquistar'}>
-                <svg viewBox="0 0 40 30" aria-hidden="true" style={{ '--s': 0.62 + i * 0.065 }}><path d="M2,28 L14,12 L19,17 L26,6 L38,28 Z" /><path className="flag" d="M26,6 L26,0 L32,2 L26,4" /></svg>
-                <span className="range-lvl dc-mono">Nivel {l}</span>
+                <svg viewBox="0 0 40 30" aria-hidden="true" style={{ '--s': 0.6 + i * 0.04 }}><path d="M2,28 L14,12 L19,17 L26,6 L38,28 Z" /><path className="flag" d="M26,6 L26,0 L32,2 L26,4" /></svg>
+                <span className="range-lvl dc-mono">{levelAltitude(l)}</span>
                 <b>{levelTitle(l)}</b>
                 <span className="range-months dc-mono">{l} {l === 1 ? 'mes' : 'meses'}</span>
-                {isNext && <span className="range-bar" aria-label={`Faltan ${l - level} meses`}><i style={{ width: `${Math.min(((level + Math.min((current?.ratio ?? 0) / MONTH_THRESHOLD, 1)) / l) * 100, 100)}%` }} /></span>}
+                {isNext && <span className="range-bar" aria-label="Avance de este mes"><i style={{ width: `${Math.min(((current?.ratio ?? 0) / MONTH_THRESHOLD) * 100, 100)}%` }} /></span>}
               </div>
             )
           })}

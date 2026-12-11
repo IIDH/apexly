@@ -278,18 +278,25 @@ export function weekStreak(routines, doneSet, extras = [], today = todayISO()) {
 }
 
 // ------------------------------------------------------------ niveles
-const TITLES = [
-  [12, 'Apex'],
-  [9, 'Leyenda'],
-  [6, 'Élite'],
-  [4, 'Imparable'],
-  [3, 'Disciplinado'],
-  [2, 'Constante'],
-  [1, 'Iniciado'],
-  [0, 'Sin racha']
+/** 12 cumbres, una por mes cumplido: un año seguido = Apex. */
+export const PEAKS = [
+  { title: 'Determinado', alt: 1200 },
+  { title: 'Constante', alt: 1900 },
+  { title: 'Firme', alt: 2600 },
+  { title: 'Disciplinado', alt: 3200 },
+  { title: 'Implacable', alt: 3800 },
+  { title: 'Indomable', alt: 4400 },
+  { title: 'Imparable', alt: 5000 },
+  { title: 'Titán', alt: 5600 },
+  { title: 'Élite', alt: 6200 },
+  { title: 'Leyenda', alt: 6900 },
+  { title: 'Inmortal', alt: 7600 },
+  { title: 'Apex', alt: 8200 }
 ]
-/** Nivel = meses seguidos cumplidos. */
-export const levelTitle = (level) => TITLES.find(([min]) => level >= min)[1]
+/** Nivel = meses seguidos cumplidos (sobre 12 se queda en Apex). */
+export const levelTitle = (level) => (level >= 1 ? PEAKS[Math.min(level, PEAKS.length) - 1].title : 'Campamento base')
+/** Altura de la cumbre del nivel, ya formateada ("3.800 m"). */
+export const levelAltitude = (level) => `${(level >= 1 ? PEAKS[Math.min(level, PEAKS.length) - 1].alt : 0).toLocaleString('es-CL')} m`
 
 /** Ejercicios que faltan marcar este mes para llegar al 80 % (descontando el bonus de extras). */
 export function remainingToMeet(stats, routines) {
@@ -360,7 +367,7 @@ export function nextMonday(today = todayISO()) {
 
 // ------------------------------------------------------------ montaña de niveles
 /** Las 7 cumbres de la cordillera: el nivel (meses seguidos) en que se conquista cada una. */
-export const PEAK_LEVELS = [1, 2, 3, 4, 6, 9, 12]
+export const PEAK_LEVELS = PEAKS.map((_, i) => i + 1)
 export const APEX_LEVEL = 12
 
 /**

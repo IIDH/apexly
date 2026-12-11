@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useApp } from '../context/AppContext'
 import { useTraining } from '../context/TrainingContext'
 import { supabase } from '../lib/supabase'
-import { PEAK_LEVELS, STREAK_MILESTONES, levelTitle } from '../lib/training'
+import { PEAK_LEVELS, STREAK_MILESTONES, levelAltitude, levelTitle } from '../lib/training'
 import { IconBolt, IconFlame, IconLogo, IconTrophy } from './Icons'
 
 const Ctx = createContext(() => {})
@@ -69,7 +69,7 @@ function CelebrationModal({ kind, level, weeks, stars = 0, routineNames, goalTit
       eyebrow: `Nivel ${level} · ${levelTitle(level ?? 0)}${starTxt}`,
       title: PEAK_LEVELS.includes(level) ? `¡Conquistaste ${levelTitle(level)}!` : `¡Subiste a nivel ${level}!`,
       text: PEAK_LEVELS.includes(level)
-        ? `Nueva cumbre en tu montaña: ${level} ${level === 1 ? 'mes cumplido' : 'meses seguidos cumpliendo'}. Tu bandera ya está arriba; la siguiente cumbre te espera.`
+        ? `Cumbre ${level} de ${PEAK_LEVELS.length}, a ${levelAltitude(level)}: ${level} ${level === 1 ? 'mes cumplido' : 'meses seguidos cumpliendo'}. Tu bandera ya está arriba; la siguiente cumbre te espera.`
         : `Llevas ${level} meses seguidos cumpliendo tus rutinas. Sigue subiendo hacia la próxima cumbre.`
     },
     apex: {

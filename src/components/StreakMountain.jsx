@@ -7,14 +7,14 @@ import { pct } from '../lib/format'
 import { MONTH_THRESHOLD, PEAK_LEVELS, climbState, levelTitle, remainingToMeet, todayISO } from '../lib/training'
 
 // ------------------------------------------------------------ geometría de la cordillera
-// Mundo de 1440×300; la vista (720 de ancho) sigue al escalador.
-const WORLD = 1440
+// Mundo de 2280×300 con 12 cumbres; la vista (720 de ancho) sigue al escalador.
+const WORLD = 2280
 const VIEW = 720
 const CAMP = { x: 46, y: 284 }
-const PEAKS = [
-  { x: 210, y: 206 }, { x: 370, y: 188 }, { x: 530, y: 170 }, { x: 700, y: 148 },
-  { x: 890, y: 122 }, { x: 1100, y: 92 }, { x: 1330, y: 56 }
-]
+const PEAKS = PEAK_LEVELS.map((_, i) => {
+  const t = i / (PEAK_LEVELS.length - 1)
+  return { x: Math.round(200 + i * 158 + t * t * 120), y: Math.round(212 - 156 * Math.pow(t, 0.9)) }
+})
 // Pseudoaleatorio estable (la montaña es siempre la misma)
 const rnd = (n) => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453
@@ -67,7 +67,7 @@ const RIDGES = PEAKS.flatMap((p, i) => [
   `M${p.x},${p.y} ${slope(p, { x: p.x - 26 - rnd(i) * 14, y: p.y + 70 }, i + 40, 6, 4).map(([x, y]) => `L${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}`,
   `M${p.x},${p.y} ${slope(p, { x: p.x + 12, y: p.y + 60 }, i + 60, 5, 3).map(([x, y]) => `L${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}`
 ])
-// Tramos de la ruta: campamento → Iniciado, y de cada cumbre a la siguiente pasando por el collado
+// Tramos de la ruta: campamento → primera cumbre, y de cada cumbre a la siguiente pasando por el collado
 const LEGS = PEAKS.map((b, i) => {
   if (i === 0) return `M${CAMP.x},${CAMP.y} C${CAMP.x + 70},${CAMP.y - 4} ${b.x - 90},${b.y + 64} ${b.x},${b.y + 3}`
   const a = PEAKS[i - 1]
@@ -221,7 +221,7 @@ const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.(
 const monthName = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('es', { month: 'long' })
 
 /**
- * Racha de niveles como una cordillera de 7 cumbres (Iniciado → Apex). El
+ * Racha de niveles como una cordillera de 12 cumbres (Determinado → Apex), una por mes. El
  * escalador avanza cada día con el cumplimiento del mes y conquista una cumbre
  * al cerrar el mes que sube su nivel. En Apex la montaña se vuelve dorada y se
  * puede empezar una nueva expedición (prestigio ★).
@@ -356,7 +356,7 @@ export default function StreakMountain({ progress, routines }) {
           </div>
         </div>
         <div className="summit-goal dc-mono" aria-hidden="true">
-          {c.atApex ? `★ cima · ${c.monthsAtTop + 1} ${c.monthsAtTop ? 'meses' : 'mes'}` : `${c.conquered}/7 cumbres · ${Math.round(c.frac * 100)} % → ${c.nextTitle}`}
+          {c.atApex ? `★ cima · ${c.monthsAtTop + 1} ${c.monthsAtTop ? 'meses' : 'mes'}` : `${c.conquered}/${PEAK_LEVELS.length} cumbres · ${Math.round(c.frac * 100)} % → ${c.nextTitle}`}
         </div>
       </div>
 

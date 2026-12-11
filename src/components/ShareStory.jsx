@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toBlob } from 'html-to-image'
-import { MONTH_THRESHOLD, climbState } from '../lib/training'
+import { MONTH_THRESHOLD, PEAK_LEVELS, climbState, levelAltitude } from '../lib/training'
 import { pct } from '../lib/format'
 import { IconFlame, IconLogo, IconX } from './Icons'
 import { MountainArt } from './StreakMountain'
@@ -12,11 +12,11 @@ import { MountainArt } from './StreakMountain'
  * la racha como cifra protagonista y solo tres datos más. Siempre en modo noche.
  */
 export function StoryPoster({ data, exporting = false }) {
-  const { level, title, stars, weekly: w, current, totalDone, best, expedition, extras = [] } = data
+  const { level, title, stars, weekly: w, current, totalDone, best, expedition, extras = [], since } = data
+  const years = since ? new Date().getFullYear() - since : 0
   const cs = climbState(level, current?.ratio ?? null, Math.max(best, level))
   const apex = cs.atApex
   const now = new Date()
-  const month = now.toLocaleDateString('es', { month: 'long', year: 'numeric' })
   const starTxt = stars ? ` ${'★'.repeat(Math.min(stars, 5))}` : ''
 
   const headline = level === 0 ? 'Campamento base' : title
@@ -45,7 +45,7 @@ export function StoryPoster({ data, exporting = false }) {
       </div>
 
       <div className="story-hero">
-        <span className="story-eyebrow">Nivel {level} · {month}</span>
+        <span className="story-eyebrow">{level ? `Cumbre ${Math.min(level, PEAK_LEVELS.length)} · ${levelAltitude(level)}` : 'Rumbo a la primera cumbre'}</span>
         <h2 className="story-title" style={headline.length > 11 ? { fontSize: '12.5cqw' } : undefined}>{headline}</h2>
       </div>
 
@@ -74,14 +74,14 @@ export function StoryPoster({ data, exporting = false }) {
       <div className="story-goal">
         <div className="story-goal-row"><b>{goal}</b><span>{apex ? '★' : `${Math.round(progress * 100)}%`}</span></div>
         <div className="story-goal-bar"><i style={{ width: `${Math.max(progress * 100, 4)}%` }} /></div>
-        <div className="story-goal-sub">{cs.conquered} de 7 cumbres conquistadas</div>
+        <div className="story-goal-sub">{cs.conquered} de {PEAK_LEVELS.length} cumbres conquistadas</div>
       </div>
 
       <div className="story-stats">
         {stats.map((s) => <div key={s.l}><b>{s.v}</b><span>{s.l}</span></div>)}
       </div>
 
-      <div className="story-foot">Cada mes sobre el {pct(MONTH_THRESHOLD)} es una cumbre más</div>
+      <div className="story-foot">{since ? <><b>Entrenando desde {since}</b>{years > 0 && ` · ${years} ${years === 1 ? 'año' : 'años'}`}</> : `Cada mes sobre el ${pct(MONTH_THRESHOLD)} es una cumbre más`}</div>
     </div>
   )
 }
