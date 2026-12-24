@@ -56,7 +56,7 @@ function CelebrationModal({ kind, level, weeks, stars = 0, routineNames, goalTit
       icon: <IconFlame size={40} />,
       eyebrow: 'Racha · 🔥 semana 1',
       title: '¡Encendiste tu racha!',
-      text: 'Primer entrenamiento hecho. Cumple todos tus días de rutina de cada semana para sumar semanas; los descansos y las pausas no la cortan. ¡No la dejes apagar!'
+      text: 'Primer entrenamiento hecho. Haz al menos el 50 % de cada día de rutina para sumar semanas; los descansos y las pausas no la cortan. ¡No la dejes apagar!'
     },
     streakWeeks: {
       icon: <IconFlame size={40} />,

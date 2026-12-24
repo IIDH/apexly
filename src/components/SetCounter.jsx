@@ -1,43 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { fmtRest, rememberRest, restFor, restTimer } from '../lib/restTimer'
 import { IconCheck } from './Icons'
 import { RestPicker, primeAudio } from './RestTimer'
-
-// El avance de series vive en el teléfono (localStorage): es del momento del
-// entrenamiento. Lo que queda guardado en la base es el ejercicio completado.
-const key = (itemId, iso) => `apexly:sets:${itemId}|${iso}`
-const read = (itemId, iso) => {
-  try {
-    return Number(localStorage.getItem(key(itemId, iso))) || 0
-  } catch {
-    return 0
-  }
-}
-const write = (itemId, iso, n) => {
-  try {
-    n > 0 ? localStorage.setItem(key(itemId, iso), String(n)) : localStorage.removeItem(key(itemId, iso))
-  } catch {
-    /* sin almacenamiento: el contador funciona igual mientras la pantalla esté abierta */
-  }
-}
 
 /**
  * Ejercicio con series: cada toque suma una serie y el cuadro muestra cuántas
  * llevas (como una burbuja de notificación). En la última se marca ✓.
  * Mantener presionado resta una serie; tocar un ejercicio terminado lo desmarca.
+ * setsDone: series hechas si está a medias; onSets(n) las guarda.
  */
-export default function SetCheckRow({ item, iso, checked, editable, missed, onToggle, restOn = false }) {
+export default function SetCheckRow({ item, checked, setsDone = 0, editable, missed, onToggle, onSets, restOn = false }) {
   const sets = item.sets
-  const [count, setCount] = useState(() => (checked ? sets : Math.min(read(item.id, iso), sets)))
+  const count = checked ? sets : Math.min(setsDone, sets)
   const press = useRef({ timer: null, long: false })
   const [picking, setPicking] = useState(null) // serie recién terminada, esperando que elija el descanso
-
-  // Si el ejercicio se marca o desmarca desde otro lado, el contador lo sigue
-  useEffect(() => {
-    if (checked) setCount(sets)
-    else setCount((c) => (c >= sets ? 0 : c))
-  }, [checked, sets])
-  useEffect(() => { write(item.id, iso, checked ? 0 : count) }, [item.id, iso, count, checked])
 
   const buzz = (p) => navigator.vibrate?.(p)
 
@@ -49,18 +25,17 @@ export default function SetCheckRow({ item, iso, checked, editable, missed, onTo
     if (!editable) return
     primeAudio()
     if (checked) {
-      setCount(0)
       restTimer.cancelFor(item.id)
       return onToggle()
     }
     const next = count + 1
-    setCount(next)
     if (next >= sets) {
       buzz([30, 60, 30])
       restTimer.cancelFor(item.id) // después de la última serie no hay descanso
       onToggle()
     } else {
       buzz(20)
+      onSets(next)
       if (restOn) {
         const seconds = restFor(item)
         if (seconds) restTimer.start({ itemId: item.id, itemName: item.name, setNo: next, sets, seconds })
@@ -77,7 +52,7 @@ export default function SetCheckRow({ item, iso, checked, editable, missed, onTo
       buzz(40)
       if (checked) onToggle()
       restTimer.cancelFor(item.id)
-      setCount((c) => Math.max(c - 1, 0))
+      onSets(count - 1)
     }, 550)
   }
   const endPress = () => clearTimeout(press.current.timer)

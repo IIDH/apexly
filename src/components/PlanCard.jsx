@@ -31,12 +31,12 @@ async function stopRoutines(list, from) {
 
 /** Plan de entrenamiento: inicio, término, resumen y transición al siguiente. */
 export default function PlanCard({ onCreateRoutine }) {
-  const { plans, routines, done, today, reload } = useTraining()
+  const { plans, routines, marks, today, reload } = useTraining()
   const [dialog, setDialog] = useState(null) // 'new' | 'end' | 'edit'
   const [fromPlan, setFromPlan] = useState(null) // plan recién terminado: sus rutinas se pueden copiar
   const plan = currentPlan(plans, today)
 
-  const summary = useMemo(() => (plan && plan.start_on <= today ? planSummary(plan, routines, done, today) : null), [plan, routines, done, today])
+  const summary = useMemo(() => (plan && plan.start_on <= today ? planSummary(plan, routines, marks, today) : null), [plan, routines, marks, today])
   const week = plan ? planWeek(plan, today) : null
   const overdue = plan?.end_on && plan.end_on < today
   const own = plan ? routines.filter((r) => r.plan_id === plan.id) : []
@@ -224,11 +224,11 @@ function NewPlanDialog({ current: currentProp, fromPlan, onClose, onDone }) {
 
 // ------------------------------------------------------------ terminar plan
 function EndPlanDialog({ plan, summary, onClose, onDone }) {
-  const { routines, done, today } = useTraining()
+  const { routines, marks, today } = useTraining()
   const { notify } = useApp()
   const [busy, setBusy] = useState(false)
   const own = routines.filter((r) => r.plan_id === plan.id)
-  const s = summary ?? planSummary(plan, routines, done, today)
+  const s = summary ?? planSummary(plan, routines, marks, today)
 
   async function finish(next) {
     setBusy(true)
@@ -236,7 +236,7 @@ function EndPlanDialog({ plan, summary, onClose, onDone }) {
       const overdue = plan.end_on && plan.end_on < today
       if (!overdue) {
         // Si hoy ya entrenó algo del plan, hoy cuenta y las rutinas paran mañana
-        const trainedToday = own.some((r) => r.items.some((i) => done.has(doneKey(i.id, today))))
+        const trainedToday = own.some((r) => r.items.some((i) => marks.has(doneKey(i.id, today))))
         await stopRoutines(own.filter((r) => !r.archived_on || r.archived_on > today), trainedToday ? addDays(today, 1) : today)
       }
       const res = await supabase.from('plans').update({ ended_on: overdue ? plan.end_on : today }).eq('id', plan.id)

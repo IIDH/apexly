@@ -9,11 +9,11 @@ import PageHead from '../components/PageHead'
 import { useTraining } from '../context/TrainingContext'
 import { pct } from '../lib/format'
 import {
-  APEX_LEVEL, EXTRA_BONUS_MAX, MONTH_THRESHOLD, PEAK_LEVELS, extraBonus, addDays, dayStats, doneKey, fromISO, levelAltitude, levelTitle, monthShortLabel, monthStart, planFor, shiftMonth
+  APEX_LEVEL, DAY_THRESHOLD, EXTRA_BONUS_MAX, MONTH_THRESHOLD, PEAK_LEVELS, extraBonus, addDays, dayStats, doneKey, fromISO, levelAltitude, levelTitle, monthShortLabel, monthStart, planFor, shiftMonth
 } from '../lib/training'
 
 export default function Progreso() {
-  const { routines, extras, done, today, progress } = useTraining()
+  const { routines, extras, done, marks, today, progress } = useTraining()
   const { level, title, best, weekly: w, expedition, stars, summits } = useLevel()
   const { profile, notify } = useApp()
   const [story, setStory] = useState(false)
@@ -34,18 +34,20 @@ export default function Progreso() {
       const start = addDays(thisMonday, -7 * w)
       let total = 0
       let ok = 0
+      let credit = 0
       for (let d = 0; d < 7; d++) {
         const iso = addDays(start, d)
         if (iso > today) break
-        const s = dayStats(routines, done, iso)
+        const s = dayStats(routines, marks, iso)
         total += s.total
         ok += s.done
+        credit += s.credit
       }
       const dt = fromISO(start)
-      out.push({ start, label: `${dt.getDate()}/${dt.getMonth() + 1}`, total, done: ok, value: total ? Math.round((ok / total) * 100) : null })
+      out.push({ start, label: `${dt.getDate()}/${dt.getMonth() + 1}`, total, done: ok, value: total ? Math.round((credit / total) * 100) : null })
     }
     return out
-  }, [routines, done, today])
+  }, [routines, marks, today])
 
   // Cumplimiento por rutina en el mes actual
   const byRoutine = useMemo(() => {
@@ -53,14 +55,18 @@ export default function Progreso() {
     const map = new Map()
     for (let iso = monthStart(+today.slice(0, 4), +today.slice(5, 7)); iso <= today; iso = addDays(iso, 1)) {
       for (const { routine, items } of planFor(routines, iso)) {
-        const row = map.get(routine.id) ?? { name: routine.name, color: routine.color, total: 0, done: 0 }
+        const row = map.get(routine.id) ?? { name: routine.name, color: routine.color, total: 0, done: 0, credit: 0 }
         row.total += items.length
-        row.done += items.filter((i) => done.has(doneKey(i.id, iso))).length
+        for (const i of items) {
+          const m = marks.get(doneKey(i.id, iso)) ?? 0
+          row.credit += m
+          if (m === 1) row.done++
+        }
         map.set(routine.id, row)
       }
     }
-    return [...map.values()].map((r) => ({ ...r, value: Math.round((r.done / r.total) * 100) })).sort((a, b) => b.value - a.value)
-  }, [routines, done, today])
+    return [...map.values()].map((r) => ({ ...r, value: Math.round((r.credit / r.total) * 100) })).sort((a, b) => b.value - a.value)
+  }, [routines, marks, today])
 
   const current = progress?.current
   const totalDone = done.size
@@ -79,7 +85,7 @@ export default function Progreso() {
 
   return (
     <>
-      <PageHead eyebrow="Progreso" title="Cuánto has" accent="subido" lead={`Tu racha suma cada semana en que cumples todos tus días de rutina. Tu nivel sube cada mes en que completas al menos el ${pct(MONTH_THRESHOLD)} de lo programado.`}>
+      <PageHead eyebrow="Progreso" title="Cuánto has" accent="subido" lead={`Tu racha suma cada semana en que haces al menos el ${pct(DAY_THRESHOLD)} de cada día de rutina. Tu nivel sube cada mes en que completas al menos el ${pct(MONTH_THRESHOLD)} de lo programado.`}>
         <button className="btn ig-btn" onClick={story$.share} disabled={story$.busy}><IconInstagram size={16} /> {story$.busy ? 'Preparando…' : 'Compartir en Instagram'}</button>
         <button className="btn btn-ghost" onClick={() => setStory(true)}><IconShare size={16} /> Ver póster</button>
       </PageHead>
@@ -139,7 +145,7 @@ export default function Progreso() {
       <div className="grid grid-2 dc-rise" style={{ marginTop: 18 }}>
         <div className="card">
           <h3 className="card-title">Cumplimiento por mes</h3>
-          <p className="card-sub" style={{ marginBottom: 14 }}>Verde: el mes cuenta para la racha. La línea marca el {pct(MONTH_THRESHOLD)}.</p>
+          <p className="card-sub" style={{ marginBottom: 14 }}>Verde: el mes cuenta para tu nivel. La línea marca el {pct(MONTH_THRESHOLD)}.</p>
           {months.length ? (
             <div style={{ height: 240 }}>
               <ResponsiveContainer>

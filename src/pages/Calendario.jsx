@@ -5,21 +5,21 @@ import PauseCard from '../components/PauseCard'
 import StreakMountain from '../components/StreakMountain'
 import { Link } from 'react-router-dom'
 import { useCelebrate } from '../components/Celebration'
-import { IconCheck, IconChevL, IconChevR, IconDumbbell, IconHistory, IconInfo, IconLock, IconPlus, IconTimer, IconX } from '../components/Icons'
+import { IconCheck, IconChevL, IconChevR, IconDumbbell, IconFlame, IconHistory, IconInfo, IconLock, IconPlus, IconTimer, IconX } from '../components/Icons'
 import { RestHelp } from '../components/RestTimer'
 import { markSeen, restEnabled, restTimer, seen, setRestEnabled } from '../lib/restTimer'
 import PageHead from '../components/PageHead'
 import { useTraining } from '../context/TrainingContext'
 import { pct } from '../lib/format'
 import {
-  WEEK_ORDER, WEEKDAYS, addDays, canEditDate, dayStats, dayStatus, daysInMonth, doneKey,
-  PAUSE_REASONS, fixedExtrasOn, fromISO, longDate, monthLabel, monthStart, shiftMonth
+  WEEK_ORDER, WEEKDAYS, addDays, canEditDate, dayStats, dayStatus, daysInMonth, doneKey, streakNotice,
+  PAUSE_REASONS, WEEKDAYS_LONG, extrasOn, fixedExtrasOn, fromISO, longDate, monthLabel, monthStart, shiftMonth
 } from '../lib/training'
 
 const STATUS_LABEL = { complete: 'Completo', partial: 'Incompleto', missed: 'No realizado', pending: 'Pendiente', planned: 'Programado', rest: 'Descanso', paused: 'En pausa', rescued: 'Salvado con actividad extra' }
 
 export default function Calendario() {
-  const { routines, extras, done, today, toggle, progress, error } = useTraining()
+  const { routines, extras, done, sets, marks, today, toggle, setProgress, progress, error } = useTraining()
   const [view, setView] = useState(() => ({ year: +today.slice(0, 4), month: +today.slice(5, 7) }))
   const [selected, setSelected] = useState(today)
 
@@ -39,9 +39,9 @@ export default function Calendario() {
         <div className="stack">
           <StreakCard progress={progress} routines={routines} />
           <PauseCard />
-          <MonthCalendar view={view} setView={setView} selected={selected} setSelected={selectDay} routines={routines} extras={extras} done={done} today={today} />
+          <MonthCalendar view={view} setView={setView} selected={selected} setSelected={selectDay} routines={routines} extras={extras} marks={marks} today={today} />
         </div>
-        <DayPanel iso={selected} routines={routines} extras={extras} done={done} today={today} toggle={toggle} onToday={() => { setSelected(today); setView({ year: +today.slice(0, 4), month: +today.slice(5, 7) }) }} />
+        <DayPanel iso={selected} routines={routines} extras={extras} done={done} sets={sets} marks={marks} today={today} toggle={toggle} setProgress={setProgress} onToday={() => { setSelected(today); setView({ year: +today.slice(0, 4), month: +today.slice(5, 7) }) }} />
       </div>
     </>
   )
@@ -63,7 +63,7 @@ function StreakCard({ progress, routines }) {
 }
 
 // ------------------------------------------------------------ calendario mensual
-function MonthCalendar({ view, setView, selected, setSelected, routines, extras, done, today }) {
+function MonthCalendar({ view, setView, selected, setSelected, routines, extras, marks, today }) {
   const { fixedExtras } = useTraining()
   const cells = useMemo(() => {
     const first = monthStart(view.year, view.month)
@@ -73,11 +73,11 @@ function MonthCalendar({ view, setView, selected, setSelected, routines, extras,
     for (const e of extras ?? []) extraDays.set(e.done_on, (extraDays.get(e.done_on) ?? 0) + 1)
     for (let d = 0; d < daysInMonth(view.year, view.month); d++) {
       const iso = addDays(first, d)
-      const stats = dayStats(routines, done, iso)
+      const stats = dayStats(routines, marks, iso)
       out.push({ iso, day: d + 1, stats, status: dayStatus(stats, iso, today, extraDays.has(iso)), extras: extraDays.get(iso) ?? 0, fixed: fixedExtrasOn(fixedExtras, iso).length })
     }
     return out
-  }, [view, routines, extras, done, today, fixedExtras])
+  }, [view, routines, extras, marks, today, fixedExtras])
 
   return (
     <div className="card">
@@ -126,9 +126,34 @@ function MonthCalendar({ view, setView, selected, setSelected, routines, extras,
 }
 
 // ------------------------------------------------------------ panel del día
-function DayPanel({ iso, routines, extras, done, today, toggle, onToday }) {
+/** Aviso de un día incompleto: si ya cumple para la racha o qué falta y hasta cuándo. */
+function StreakNotice({ notice }) {
+  if (!notice) return null
+  if (notice.kind !== 'risk') {
+    return (
+      <div className="alert alert-ok" style={{ fontSize: 13 }}>
+        <IconFlame size={16} />
+        <div>{notice.kind === 'kept' ? <><b>Racha asegurada este día.</b> Completa el resto para sumar más a tu mes.</> : <><b>Tu actividad extra salvó este día.</b> Lo que completes de la rutina igual suma a tu mes.</>}</div>
+      </div>
+    )
+  }
+  const { missing, deadline, lastDay } = notice
+  const n = `${missing} ejercicio${missing === 1 ? '' : 's'}`
+  const d = fromISO(deadline)
+  return (
+    <div className={`alert ${lastDay ? 'alert-warn' : 'alert-info'}`} style={{ fontSize: 13 }}>
+      <IconFlame size={16} />
+      {lastDay
+        ? <div><b>Último día para salvar tu racha.</b> Marca {n} más hoy o anota un extra en este día.</div>
+        : <div><b>Te falta{missing === 1 ? '' : 'n'} {n} para asegurar tu racha.</b> Puedes marcarlo{missing === 1 ? '' : 's'} hasta el {WEEKDAYS_LONG[d.getDay()]} {d.getDate()} o anotar un extra.</div>}
+    </div>
+  )
+}
+
+function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, setProgress, onToday }) {
   const celebrate = useCelebrate()
-  const stats = dayStats(routines, done, iso)
+  const stats = dayStats(routines, marks, iso)
+  const notice = streakNotice(stats, iso, today, extrasOn(extras ?? [], iso).length > 0)
   const editable = canEditDate(iso, today)
   const isPast = iso < today
   const isFuture = iso > today
@@ -165,14 +190,14 @@ function DayPanel({ iso, routines, extras, done, today, toggle, onToday }) {
         <div style={{ minWidth: 0 }}>
           <span className={`badge ${iso === today ? 'badge-level' : ''}`}>{isPast && <IconHistory size={11} />}{tag}</span>
           <h3 className="card-title" style={{ marginTop: 8 }}>{longDate(iso)}</h3>
-          {stats.total > 0 && <p className="card-sub">{stats.done} de {stats.total} ejercicios · {pct(stats.done / stats.total)}</p>}
+          {stats.total > 0 && <p className="card-sub">{stats.done} de {stats.total} ejercicios · {pct(stats.ratio)}</p>}
         </div>
         {iso !== today && <button className="btn btn-ghost btn-sm" onClick={onToday}>Ir a hoy</button>}
       </div>
 
       {stats.total > 0 && (
         <div className="progress" style={{ marginBottom: 16 }}>
-          <span className={stats.done === stats.total ? 'ok' : ''} style={{ width: `${(stats.done / stats.total) * 100}%`, ...(stats.done === stats.total ? { background: 'var(--ok)' } : {}) }} />
+          <span className={stats.done === stats.total ? 'ok' : ''} style={{ width: `${stats.ratio * 100}%`, ...(stats.done === stats.total ? { background: 'var(--ok)' } : {}) }} />
         </div>
       )}
 
@@ -203,6 +228,7 @@ function DayPanel({ iso, routines, extras, done, today, toggle, onToday }) {
               <div>{isFuture ? 'Aún no llega este día: así se verá tu checklist.' : 'Historial de solo lectura. Puedes marcar ejercicios de hoy y de los últimos 3 días.'}</div>
             </div>
           )}
+          <StreakNotice notice={notice} />
           {editable && hasSets && !tipSeen && (
             <div className="sets-tip">
               <span aria-hidden="true">👆</span>
@@ -238,7 +264,7 @@ function DayPanel({ iso, routines, extras, done, today, toggle, onToday }) {
                     const checked = done.has(doneKey(item.id, iso))
                     return (
                       item.sets > 0 ? (
-                        <SetCheckRow key={item.id} item={item} iso={iso} checked={checked} editable={editable} missed={isPast && !editable && !checked} onToggle={() => onToggle(item.id)} restOn={editable && isRestOn(routine.id)} />
+                        <SetCheckRow key={item.id} item={item} checked={checked} setsDone={sets.get(doneKey(item.id, iso))?.sets} onSets={(n) => setProgress(item.id, iso, n, item.sets)} editable={editable} missed={isPast && !editable && !checked} onToggle={() => onToggle(item.id)} restOn={editable && isRestOn(routine.id)} />
                       ) : (
                         <label key={item.id} className={`check-row ${checked ? 'checked' : ''} ${!editable ? 'readonly' : ''} ${isPast && !editable && !checked ? 'missed' : ''}`}>
                           <input type="checkbox" checked={checked} disabled={!editable} onChange={() => onToggle(item.id)} />

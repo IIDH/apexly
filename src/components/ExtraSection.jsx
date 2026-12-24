@@ -11,7 +11,7 @@ import { IconBolt, IconCheck, IconPlus, IconTrash } from './Icons'
 /**
  * Actividades extra del día (fútbol, pádel…). Van aparte de las rutinas:
  * suman +5 % al cumplimiento del mes (tope +10 %) y salvan la racha de días
- * si ese día tocaba rutina y no se completó.
+ * si ese día tocaba rutina y no se llegó al 50 %.
  */
 export default function ExtraSection({ iso, today, extras }) {
   const { notify } = useApp()

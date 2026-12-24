@@ -9,6 +9,8 @@ export const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'a
 
 /** Un mes cuenta para la racha si se completó al menos este porcentaje de lo programado. */
 export const MONTH_THRESHOLD = 0.8
+/** Un día de rutina cumple para la racha semanal desde este porcentaje. */
+export const DAY_THRESHOLD = 0.5
 /** Días hacia atrás en que todavía se pueden marcar ejercicios (igual que la regla de la base). */
 export const EDIT_WINDOW_DAYS = 3
 /** Cada actividad extra suma este porcentaje al cumplimiento del mes… */
@@ -119,22 +121,56 @@ export function pausedOn(routines, iso) {
   return out
 }
 
-/** doneSet: Set de `${item_id}|${fecha}`. */
 export const doneKey = (itemId, iso) => `${itemId}|${iso}`
 
-export function dayStats(routines, doneSet, iso) {
+/**
+ * Cuánto se hizo de cada ejercicio: Map de `${item_id}|${fecha}` → 0 a 1.
+ * Terminado vale 1; a medias, sus series hechas sobre el total (2 de 3 = 0,67).
+ */
+export function buildMarks(doneSet, setsMap = new Map()) {
+  const marks = new Map()
+  for (const [key, { sets, total }] of setsMap) if (sets > 0 && total > 0) marks.set(key, Math.min(sets / total, 1))
+  for (const key of doneSet) marks.set(key, 1)
+  return marks
+}
+
+// Holgura para sumas de fracciones (1/3 + 1/3 + …)
+const EPS = 1e-9
+
+/**
+ * - done: ejercicios terminados · credit: lo hecho contando series sueltas
+ * - kept: el día cumple para la racha (credit ≥ 50 % de lo programado)
+ */
+export function dayStats(routines, marks, iso) {
   const plan = planFor(routines, iso)
   let total = 0
   let done = 0
+  let credit = 0
   for (const { items } of plan) {
     for (const i of items) {
       total++
-      if (doneSet.has(doneKey(i.id, iso))) done++
+      const m = marks.get(doneKey(i.id, iso)) ?? 0
+      credit += m
+      if (m === 1) done++
     }
   }
   // Lo que tocaba pero quedó en pausa (solo para mostrarlo; no cuenta)
   const paused = routines.some((r) => r.pauses?.length) ? pausedOn(routines, iso) : []
-  return { plan, total, done, paused }
+  const kept = total > 0 && credit >= total * DAY_THRESHOLD - EPS
+  return { plan, total, done, credit, ratio: total ? credit / total : 0, kept, paused }
+}
+
+/**
+ * Situación de un día incompleto frente a la racha, mientras se puede marcar:
+ * 'kept' (ya cumple), 'rescued' (lo salva un extra) o 'risk' (faltan `missing`
+ * ejercicios hasta `deadline`, incluido). null si no hay nada que avisar.
+ */
+export function streakNotice(stats, iso, today = todayISO(), hasExtra = false) {
+  if (!stats.total || stats.done === stats.total || !canEditDate(iso, today)) return null
+  if (stats.kept) return { kind: 'kept' }
+  if (hasExtra) return { kind: 'rescued' }
+  const deadline = addDays(iso, EDIT_WINDOW_DAYS)
+  return { kind: 'risk', missing: Math.ceil(stats.total * DAY_THRESHOLD - stats.credit - EPS), deadline, lastDay: deadline === today }
 }
 
 /** Estado visual de un día en el calendario (hasExtra: hubo actividad extra ese día). */
@@ -143,7 +179,7 @@ export function dayStatus(stats, iso, today = todayISO(), hasExtra = false) {
   if (stats.done === stats.total) return 'complete'
   if (iso > today) return 'planned'
   if (hasExtra) return 'rescued'
-  if (stats.done > 0) return 'partial'
+  if (stats.credit > 0) return 'partial'
   return iso === today ? 'pending' : 'missed'
 }
 
@@ -159,23 +195,25 @@ export function extraBonus(extras, year, month, upto = todayISO()) {
  * Cumplimiento de un mes hasta `upto` (incluido). `ratio` incluye el bonus de
  * actividades extra (tope +10 %); `base` es solo lo de las rutinas.
  */
-export function monthStats(routines, doneSet, year, month, upto = todayISO(), extras = []) {
+export function monthStats(routines, marks, year, month, upto = todayISO(), extras = []) {
   const last = monthEnd(year, month) < upto ? monthEnd(year, month) : upto
   let scheduled = 0
   let done = 0
+  let credit = 0
   let daysScheduled = 0
   let daysComplete = 0
   for (let iso = monthStart(year, month); iso <= last; iso = addDays(iso, 1)) {
-    const s = dayStats(routines, doneSet, iso)
+    const s = dayStats(routines, marks, iso)
     if (!s.total) continue
     scheduled += s.total
     done += s.done
+    credit += s.credit
     daysScheduled++
     if (s.done === s.total) daysComplete++
   }
-  const base = scheduled ? done / scheduled : null
+  const base = scheduled ? credit / scheduled : null
   const { count: extrasCount, bonus } = scheduled ? extraBonus(extras, year, month, upto) : { count: 0, bonus: 0 }
-  return { year, month, scheduled, done, daysScheduled, daysComplete, base, bonus, extrasCount, ratio: base === null ? null : Math.min(1, base + bonus) }
+  return { year, month, scheduled, done, credit, daysScheduled, daysComplete, base, bonus, extrasCount, ratio: base === null ? null : Math.min(1, base + bonus) }
 }
 
 export function earliestStart(routines) {
@@ -187,9 +225,9 @@ export function earliestStart(routines) {
  * Cada mes cerrado con ≥ 80 % suma a la racha; uno bajo el 80 % la reinicia;
  * un mes sin nada programado no suma ni corta.
  */
-export function progressHistory(routines, doneSet, today = todayISO(), extras = []) {
+export function progressHistory(routines, marks, today = todayISO(), extras = []) {
   const first = earliestStart(routines)
-  const weekly = weekStreak(routines, doneSet, extras, today)
+  const weekly = weekStreak(routines, marks, extras, today)
   if (!first) return { months: [], streak: 0, best: 0, current: null, weekly }
   const [fy, fm] = first.split('-').map(Number)
   const [ty, tm] = today.split('-').map(Number)
@@ -197,9 +235,9 @@ export function progressHistory(routines, doneSet, today = todayISO(), extras = 
   let streak = 0
   let best = 0
   for (let p = { year: fy, month: fm }; p.year * 12 + p.month <= ty * 12 + tm; p = shiftMonth(p, 1)) {
-    const s = monthStats(routines, doneSet, p.year, p.month, today, extras)
+    const s = monthStats(routines, marks, p.year, p.month, today, extras)
     const inProgress = p.year === ty && p.month === tm
-    const met = s.ratio !== null && s.ratio >= MONTH_THRESHOLD
+    const met = s.ratio !== null && s.ratio >= MONTH_THRESHOLD - EPS
     if (!inProgress && s.ratio !== null) {
       streak = met ? streak + 1 : 0
       best = Math.max(best, streak)
@@ -213,17 +251,17 @@ export function progressHistory(routines, doneSet, today = todayISO(), extras = 
 export const weekStart = (iso) => addDays(iso, -((weekdayOf(iso) + 6) % 7))
 
 /**
- * Racha semanal. Una semana cumple si completas todos sus días de rutina
- * (un día sin completar pero con actividad extra cuenta como salvado). Semanas
- * sin rutina o en pausa no suman ni cortan. Se corta cuando un día de rutina
- * queda sin completar y ya pasó el plazo para marcarlo.
+ * Racha semanal. Una semana cumple si en todos sus días de rutina haces al
+ * menos el 50 % (un día bajo eso pero con actividad extra cuenta como salvado).
+ * Semanas sin rutina o en pausa no suman ni cortan. Se corta cuando un día de
+ * rutina queda bajo el 50 % y ya pasó el plazo para marcarlo.
  * La racha se "enciende" con el primer día entrenado: la semana en curso queda
  * encendida aunque aún no termine.
  *
- * También cuenta días entrenados (al menos un ejercicio hecho): en la racha,
+ * También cuenta días entrenados (al menos un ejercicio hecho, o el 50 % en series): en la racha,
  * este mes, este año y en total.
  */
-export function weekStreak(routines, doneSet, extras = [], today = todayISO()) {
+export function weekStreak(routines, marks, extras = [], today = todayISO()) {
   const out = {
     weeks: 0, best: 0, lit: false, startedOn: null, days: 0, rescued: 0,
     thisWeek: { done: 0, planned: 0, rescued: 0 },
@@ -237,12 +275,12 @@ export function weekStreak(routines, doneSet, extras = [], today = todayISO()) {
   let open = false // la semana actual (no cerrada) ya tiene actividad
 
   for (let monday = weekStart(first); monday <= thisMonday; monday = addDays(monday, 7)) {
-    let planned = 0, complete = 0, trained = 0, rescued = 0, failed = false
+    let planned = 0, kept = 0, trained = 0, rescued = 0, failed = false
     for (let d = 0; d < 7; d++) {
       const iso = addDays(monday, d)
       if (iso < first) continue
-      const s = dayStats(routines, doneSet, iso)
-      if (iso <= today && s.done > 0) {
+      const s = dayStats(routines, marks, iso)
+      if (iso <= today && (s.done > 0 || s.kept)) {
         trained++
         out.totals.all++
         if (iso.slice(0, 4) === today.slice(0, 4)) out.totals.year++
@@ -250,18 +288,18 @@ export function weekStreak(routines, doneSet, extras = [], today = todayISO()) {
       }
       if (!s.total) continue
       planned++
-      if (s.done === s.total) complete++
+      if (s.kept) kept++
       else if (iso <= today && extraDays.has(iso)) rescued++
       else if (iso < grace) failed = true
     }
-    if (monday === thisMonday) out.thisWeek = { done: complete, planned, rescued }
+    if (monday === thisMonday) out.thisWeek = { done: kept, planned, rescued }
     if (!planned) continue
     if (failed) {
       Object.assign(out, { weeks: 0, startedOn: null, days: 0, rescued: 0 })
       open = false
       continue
     }
-    const met = complete + rescued === planned
+    const met = kept + rescued === planned
     if (met || trained > 0) {
       if (!out.startedOn) out.startedOn = monday
       out.days += trained
@@ -300,14 +338,14 @@ export const levelAltitude = (level) => `${(level >= 1 ? PEAKS[Math.min(level, P
 
 /** Ejercicios que faltan marcar este mes para llegar al 80 % (descontando el bonus de extras). */
 export function remainingToMeet(stats, routines) {
-  const full = monthStats(routines, new Set(), stats.year, stats.month, monthEnd(stats.year, stats.month))
-  const needed = Math.ceil(full.scheduled * Math.max(MONTH_THRESHOLD - (stats.bonus ?? 0), 0)) - stats.done
+  const full = monthStats(routines, new Map(), stats.year, stats.month, monthEnd(stats.year, stats.month))
+  const needed = Math.ceil(full.scheduled * Math.max(MONTH_THRESHOLD - (stats.bonus ?? 0), 0) - stats.credit - EPS)
   return { needed: Math.max(0, needed), totalMonth: full.scheduled }
 }
 
 // ------------------------------------------------------------ actividades extra
 // Suman +5 % al cumplimiento del mes (tope +10 %) y salvan la racha de días
-// cuando ese día tocaba rutina y no se completó.
+// cuando ese día tocaba rutina y no se llegó al 50 %.
 export const EXTRA_PRESETS = ['Fútbol', 'Pádel', 'Tenis', 'Ciclismo', 'Trekking', 'Natación', 'Running', 'Básquetbol']
 
 export const extrasOn = (extras, iso) => extras.filter((e) => e.done_on === iso)
@@ -336,27 +374,29 @@ export function planWeek(plan, today = todayISO()) {
 }
 
 /** Resumen de un plan entre su inicio y `upto`: cumplimiento, días completos, ejercicios. */
-export function planSummary(plan, routines, doneSet, upto = todayISO()) {
+export function planSummary(plan, routines, marks, upto = todayISO()) {
   const own = routines.filter((r) => r.plan_id === plan.id)
   const last = plan.end_on && plan.end_on < upto ? plan.end_on : upto
   let scheduled = 0
   let done = 0
+  let credit = 0
   let daysScheduled = 0
   let daysComplete = 0
   let pausedDays = 0
   for (let iso = plan.start_on; iso <= last; iso = addDays(iso, 1)) {
-    const s = dayStats(own, doneSet, iso)
+    const s = dayStats(own, marks, iso)
     if (!s.total) {
       if (s.paused.length) pausedDays++
       continue
     }
     scheduled += s.total
     done += s.done
+    credit += s.credit
     daysScheduled++
     if (s.done === s.total) daysComplete++
   }
   const days = last >= plan.start_on ? Math.round((fromISO(last) - fromISO(plan.start_on)) / 86400000) + 1 : 0
-  return { routines: own.length, scheduled, done, daysScheduled, daysComplete, pausedDays, days, weeks: Math.max(1, Math.ceil(days / 7)), ratio: scheduled ? done / scheduled : null }
+  return { routines: own.length, scheduled, done, daysScheduled, daysComplete, pausedDays, days, weeks: Math.max(1, Math.ceil(days / 7)), ratio: scheduled ? credit / scheduled : null }
 }
 
 /** Próximo lunes (o hoy si es lunes) como fecha de inicio sugerida. */

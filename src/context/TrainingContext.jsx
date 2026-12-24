@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
-import { doneKey, earliestStart, progressHistory, todayISO } from '../lib/training'
+import { mergeSets, saveSets } from '../lib/setProgress'
+import { buildMarks, doneKey, earliestStart, progressHistory, todayISO } from '../lib/training'
 import { useApp } from './AppContext'
 
 const Ctx = createContext(null)
@@ -27,6 +28,7 @@ export function TrainingProvider({ children }) {
   const [pauses, setPauses] = useState([])
   const [fixedExtras, setFixedExtras] = useState([])
   const [done, setDone] = useState(() => new Set())
+  const [sets, setSets] = useState(() => new Map()) // series sueltas de ejercicios sin terminar
   const [error, setError] = useState(null)
   const [today, setToday] = useState(todayISO)
 
@@ -69,13 +71,19 @@ export function TrainingProvider({ children }) {
       const c = since
         ? await fetchAll(() => supabase.from('completions').select('item_id, done_on').gte('done_on', since).order('done_on'))
         : []
+      // Series sueltas (0009_set_progress.sql): sin la migración quedan solo en el teléfono
+      const sp = since
+        ? await fetchAll(() => supabase.from('set_progress').select('item_id, done_on, sets_done, sets_total').gte('done_on', since).order('done_on').order('item_id')).catch(() => [])
+        : []
+      const doneSet = new Set(c.map((x) => doneKey(x.item_id, x.done_on)))
       setRoutines(list)
       setGoals(g.map((x) => ({ ...x, entries: e.filter((y) => y.goal_id === x.id) })))
       setExtras(x)
       setPlans(pl)
       setPauses(pa)
       setFixedExtras(fx)
-      setDone(new Set(c.map((x) => doneKey(x.item_id, x.done_on))))
+      setDone(doneSet)
+      setSets(mergeSets(sp, i, doneSet))
       setError(null)
     } catch (err) {
       setError(friendlyError(err))
@@ -87,10 +95,24 @@ export function TrainingProvider({ children }) {
 
   useEffect(() => { load() }, [load])
 
+  /** Guarda las series hechas de un ejercicio sin terminar (0 = ninguna). */
+  const setProgress = useCallback((itemId, iso, n, total) => {
+    const key = doneKey(itemId, iso)
+    setSets((prev) => {
+      const next = new Map(prev)
+      n > 0 ? next.set(key, { sets: n, total }) : next.delete(key)
+      return next
+    })
+    saveSets(itemId, iso, n, total)
+  }, [])
+
   /** Marca o desmarca un ejercicio (actualiza en pantalla al instante y revierte si falla). */
   const toggle = useCallback(async (itemId, iso) => {
     const key = doneKey(itemId, iso)
     const wasDone = done.has(key)
+    // Al terminarlo, sus series sueltas ya no hacen falta (vuelven si falla)
+    const partial = wasDone ? null : sets.get(key)
+    if (partial) setProgress(itemId, iso, 0, partial.total)
     setDone((prev) => {
       const next = new Set(prev)
       wasDone ? next.delete(key) : next.add(key)
@@ -105,17 +127,19 @@ export function TrainingProvider({ children }) {
         wasDone ? next.add(key) : next.delete(key)
         return next
       })
+      if (partial) setProgress(itemId, iso, partial.sets, partial.total)
       notify(friendlyError(err), 'error')
       return false
     }
     return true
-  }, [done, notify])
+  }, [done, sets, setProgress, notify])
 
-  const progress = useMemo(() => (routines ? progressHistory(routines, done, today, extras ?? []) : null), [routines, done, today, extras])
+  const marks = useMemo(() => buildMarks(done, sets), [done, sets])
+  const progress = useMemo(() => (routines ? progressHistory(routines, marks, today, extras ?? []) : null), [routines, marks, today, extras])
 
   const value = useMemo(
-    () => ({ routines, goals, extras, plans, pauses, fixedExtras, done, error, today, progress, reload: load, toggle }),
-    [routines, goals, extras, plans, pauses, fixedExtras, done, error, today, progress, load, toggle]
+    () => ({ routines, goals, extras, plans, pauses, fixedExtras, done, sets, marks, error, today, progress, reload: load, toggle, setProgress }),
+    [routines, goals, extras, plans, pauses, fixedExtras, done, sets, marks, error, today, progress, load, toggle, setProgress]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
