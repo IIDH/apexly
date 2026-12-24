@@ -72,11 +72,9 @@ export default function Progreso() {
   const totalDone = done.size
   // Datos del póster para compartir (la imagen se prepara en segundo plano)
   const storyData = useMemo(() => ({
-    level, title, stars, weekly: w, current, totalDone, best, expedition,
-    extras: (extras ?? []).map(({ name, done_on, duration_min }) => ({ name, done_on, duration_min })),
-    name: profile?.full_name?.split(' ')[0] ?? null,
+    level, title, stars, weekly: w, totalDone,
     since: profile?.training_since ?? null
-  }), [level, title, stars, w, current, totalDone, best, expedition, extras, profile?.full_name, profile?.training_since])
+  }), [level, title, stars, w, totalDone, profile?.training_since])
   const story$ = useStoryShare(storyData, notify)
 
   if (!routines) return <div className="skeleton" style={{ height: 420 }} />

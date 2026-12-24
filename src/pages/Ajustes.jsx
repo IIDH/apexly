@@ -75,7 +75,7 @@ export default function Ajustes() {
                 <option value="">Sin indicar</option>
                 {Array.from({ length: new Date().getFullYear() - 1959 }, (_, i) => new Date().getFullYear() - i).map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
-              <span className="muted" style={{ fontSize: 12 }}>Aparece en tu póster para compartir ("Entrenando desde 2015 · 11 años"). No cambia tu nivel: las cumbres se ganan mes a mes en Apexly.</span>
+              <span className="muted" style={{ fontSize: 12 }}>Aparece en tu póster para compartir como tus años de entreno. No cambia tu nivel: las cumbres se ganan mes a mes en Apexly.</span>
             </label>
             <button className="btn dc-cta">Guardar</button>
           </div>

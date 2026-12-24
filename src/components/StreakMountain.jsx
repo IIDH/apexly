@@ -77,7 +77,7 @@ const LEGS = PEAKS.map((b, i) => {
 
 /**
  * Dibujo de la cordillera (cielo, roca con relieve, ruta, banderas y escalador).
- * Se usa en la tarjeta de racha y en el póster para compartir.
+ * Se usa en la tarjeta de racha (el póster para compartir tiene su propia escena).
  *   pos        posición continua del escalador (0 = campamento, 7 = Apex)
  *   viewW      ancho de la ventana que sigue al escalador (el mundo mide 1440)
  */
