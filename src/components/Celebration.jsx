@@ -35,7 +35,7 @@ const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
   color: ['var(--primary)', 'var(--primary-2)', 'var(--ok)', 'var(--text)'][i % 4]
 }))
 
-function CelebrationModal({ kind, level, weeks, stars = 0, routineNames, records, goalTitle, activity, bonusFull, onClose }) {
+function CelebrationModal({ kind, level, weeks, stars = 0, routineNames, records, activity, bonusFull, onClose }) {
   const starTxt = stars ? ` ${'★'.repeat(Math.min(stars, 5))}` : ''
   const btn = useRef(null)
   useEffect(() => {
@@ -83,12 +83,6 @@ function CelebrationModal({ kind, level, weeks, stars = 0, routineNames, records
       eyebrow: `Expedición ${stars + 1}${starTxt}`,
       title: '¡Nueva expedición!',
       text: 'Otra montaña, los mismos títulos y una estrella más. Tu cumbre anterior queda en tu galería. ¡A subir!'
-    },
-    goal: {
-      icon: <IconTrophy size={40} />,
-      eyebrow: 'Meta cumplida',
-      title: '¡Éxito, lo lograste!',
-      text: `Alcanzaste tu meta "${goalTitle}". Ponte una nueva y sigue subiendo.`
     },
     extra: {
       icon: <IconBolt size={40} />,

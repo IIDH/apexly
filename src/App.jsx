@@ -10,7 +10,6 @@ import { supabase } from './lib/supabase'
 import Ajustes from './pages/Ajustes'
 import Calendario from './pages/Calendario'
 import Login from './pages/Login'
-import Metas from './pages/Metas'
 import Progreso from './pages/Progreso'
 import Rutinas from './pages/Rutinas'
 
@@ -47,7 +46,6 @@ export default function App() {
             <Route index element={<Calendario />} />
             <Route path="rutinas" element={<Rutinas />} />
             <Route path="progreso" element={<Progreso />} />
-            <Route path="metas" element={<Metas />} />
             <Route path="ajustes" element={<Ajustes />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

@@ -102,6 +102,7 @@ export function DataCard() {
     setBusy(true)
     try {
       const tables = ['profiles', 'routines', 'routine_schedules', 'routine_items', 'exercises', 'completions', 'set_progress', 'set_logs', 'goals', 'goal_entries', 'extra_activities', 'plans', 'pauses']
+      // goals y goal_entries: metas creadas antes de quitar esa sección
       const results = await Promise.all(tables.map((t) => supabase.from(t).select('*')))
       // Tablas de migraciones opcionales: si aún no existen, se exportan vacías
       const optional = ['exercises', 'set_progress', 'set_logs', 'extra_activities', 'plans', 'pauses']
@@ -141,7 +142,7 @@ export function DataCard() {
           <button className="btn btn-danger btn-sm" onClick={() => setDeleting(true)}><IconTrash size={14} /> Eliminar mi cuenta</button>
         ) : (
           <div className="stack" style={{ gap: 10 }}>
-            <div className="alert alert-danger"><IconAlert size={18} /><div>Se borrarán <b>para siempre</b> tu cuenta, tus rutinas, tu historial de entrenamientos, actividades extra, metas y racha. Te recomendamos exportar tus datos antes.</div></div>
+            <div className="alert alert-danger"><IconAlert size={18} /><div>Se borrarán <b>para siempre</b> tu cuenta, tus rutinas, tu historial de entrenamientos, actividades extra y racha. Te recomendamos exportar tus datos antes.</div></div>
             <label className="field">
               <span className="label">Escribe ELIMINAR para confirmar</span>
               <input className="input" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />

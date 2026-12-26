@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: 'Apexly',
         short_name: 'Apexly',
-        description: 'Tus rutinas de entrenamiento en calendario: checklist diario, metas, rachas y niveles.',
+        description: 'Tus rutinas de entrenamiento en calendario: checklist diario, progreso, rachas y niveles.',
         lang: 'es',
         start_url: '/',
         scope: '/',

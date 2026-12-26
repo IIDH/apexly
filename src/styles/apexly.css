@@ -12,10 +12,6 @@
 .streak-value { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-family: var(--font-display); font-weight: 600; font-size: 22px; letter-spacing: -0.02em; margin-top: 4px; }
 .badge-level { background: var(--primary-soft); color: var(--primary); }
 
-.progress-goal { position: relative; overflow: visible; }
-.progress-goal > span { border-radius: 999px; }
-.progress-goal > span.ok { background: var(--ok); }
-.progress-goal > i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.55; border-radius: 2px; }
 
 /* ------------------------------------------------------------ calendario */
 .cal-title { text-transform: capitalize; font-size: 20px; }
@@ -112,8 +108,6 @@
   .ladder { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-.entry-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-.entry-form .input { width: auto; flex: 1 1 140px; }
 
 /* ------------------------------------------------------------ festejo */
 .celebrate-backdrop { z-index: 96; overflow: hidden; }

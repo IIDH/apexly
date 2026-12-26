@@ -24,7 +24,6 @@ async function fetchAll(build) {
 export function TrainingProvider({ children }) {
   const { user, notify } = useApp()
   const [routines, setRoutines] = useState(null)
-  const [goals, setGoals] = useState(null)
   const [extras, setExtras] = useState(null)
   const [plans, setPlans] = useState([])
   const [pauses, setPauses] = useState([])
@@ -50,12 +49,10 @@ export function TrainingProvider({ children }) {
   const load = useCallback(async () => {
     if (!user) return
     try {
-      const [r, s, i, g, e, x, pl, pa, fx, exs] = await Promise.all([
+      const [r, s, i, x, pl, pa, fx, exs] = await Promise.all([
         fetchAll(() => supabase.from('routines').select('*').order('created_at')),
         fetchAll(() => supabase.from('routine_schedules').select('*').order('valid_from')),
         fetchAll(() => supabase.from('routine_items').select('*').order('position')),
-        fetchAll(() => supabase.from('goals').select('*').order('created_at')),
-        fetchAll(() => supabase.from('goal_entries').select('*').order('measured_on')),
         // Si aún no se ejecutó 0002_extra_activities.sql, la app sigue funcionando sin extras
         fetchAll(() => supabase.from('extra_activities').select('*').order('done_on')).catch(() => []),
         // Planes y pausas (0004_plans_pauses.sql): opcionales hasta correr la migración
@@ -87,7 +84,6 @@ export function TrainingProvider({ children }) {
         : []
       const doneSet = new Set(c.map((x) => doneKey(x.item_id, x.done_on)))
       setRoutines(list)
-      setGoals(g.map((x) => ({ ...x, entries: e.filter((y) => y.goal_id === x.id) })))
       setExtras(x)
       setPlans(pl)
       setPauses(pa)
@@ -100,7 +96,6 @@ export function TrainingProvider({ children }) {
     } catch (err) {
       setError(friendlyError(err))
       setRoutines((v) => v ?? [])
-      setGoals((v) => v ?? [])
       setExtras((v) => v ?? [])
     }
   }, [user])
@@ -157,8 +152,8 @@ export function TrainingProvider({ children }) {
   const progress = useMemo(() => (routines ? progressHistory(routines, marks, today, extras ?? []) : null), [routines, marks, today, extras])
 
   const value = useMemo(
-    () => ({ routines, goals, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, sessions, error, today, progress, reload: load, toggle, setProgress, setLog }),
-    [routines, goals, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, sessions, error, today, progress, load, toggle, setProgress, setLog]
+    () => ({ routines, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, sessions, error, today, progress, reload: load, toggle, setProgress, setLog }),
+    [routines, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, sessions, error, today, progress, load, toggle, setProgress, setLog]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

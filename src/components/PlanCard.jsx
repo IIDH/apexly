@@ -268,7 +268,7 @@ function EndPlanDialog({ plan, summary, onClose, onDone }) {
           {s.pausedDays > 0 && <div><b className="num">{s.pausedDays}</b><span>días en pausa</span></div>}
         </div>
       </div>
-      <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>Sus {own.length} rutina{own.length === 1 ? '' : 's'} dejan de aparecer en el calendario. Tu historial, tus metas y tu racha se conservan.</p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>Sus {own.length} rutina{own.length === 1 ? '' : 's'} dejan de aparecer en el calendario. Tu historial y tu racha se conservan.</p>
     </Modal>
   )
 }

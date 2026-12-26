@@ -2,13 +2,12 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { supabase } from '../lib/supabase'
 import RestTimer from './RestTimer'
-import { IconCalendar, IconChart, IconDumbbell, IconGear, IconLogo, IconLogout, IconMoon, IconSun, IconTarget } from './Icons'
+import { IconCalendar, IconChart, IconDumbbell, IconGear, IconLogo, IconLogout, IconMoon, IconSun } from './Icons'
 
 const NAV = [
   { to: '/', label: 'Calendario', short: 'Hoy', icon: IconCalendar, end: true },
   { to: '/rutinas', label: 'Rutinas', short: 'Rutinas', icon: IconDumbbell },
   { to: '/progreso', label: 'Progreso', short: 'Progreso', icon: IconChart },
-  { to: '/metas', label: 'Metas', short: 'Metas', icon: IconTarget },
   { to: '/ajustes', label: 'Ajustes', short: 'Ajustes', icon: IconGear }
 ]
 
@@ -35,7 +34,7 @@ export default function Layout() {
         <div className="fa-header-inner">
           <Logo />
           <nav className="fa-nav" aria-label="Principal">
-            {NAV.slice(0, 4).map((n) => (
+            {NAV.slice(0, 3).map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className="dc-nav-link">
                 {n.label}
               </NavLink>

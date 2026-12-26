@@ -64,7 +64,7 @@ export default function Login() {
             {mode === 'login' ? 'Vuelve a la cima' : mode === 'signup' ? 'Empieza tu racha' : 'Recupera tu acceso'}
           </h1>
           <p className="lead" style={{ fontSize: 15, marginBottom: 24 }}>
-            Tus rutinas en un calendario, checklist diario, metas y niveles por constancia.
+            Tus rutinas en un calendario, checklist diario, progreso y niveles por constancia.
           </p>
 
           {sent ? (
