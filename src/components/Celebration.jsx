@@ -35,7 +35,7 @@ const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
   color: ['var(--primary)', 'var(--primary-2)', 'var(--ok)', 'var(--text)'][i % 4]
 }))
 
-function CelebrationModal({ kind, level, weeks, stars = 0, routineNames, goalTitle, activity, bonusFull, onClose }) {
+function CelebrationModal({ kind, level, weeks, stars = 0, routineNames, records, goalTitle, activity, bonusFull, onClose }) {
   const starTxt = stars ? ` ${'★'.repeat(Math.min(stars, 5))}` : ''
   const btn = useRef(null)
   useEffect(() => {
@@ -99,6 +99,7 @@ function CelebrationModal({ kind, level, weeks, stars = 0, routineNames, goalTit
         : `${activity} quedó anotado: suma +5 % a tu cumplimiento del mes (hasta +10 %) y, si hoy tocaba rutina y no alcanzaste, salva tu racha.`
     }
   }[kind]
+  if (records?.length) content.text += ` 🏆 ${records.length === 1 ? 'Nuevo récord' : 'Nuevos récords'}: ${records.join(', ')}.`
 
   return (
     <div className="modal-backdrop celebrate-backdrop" onClick={onClose}>

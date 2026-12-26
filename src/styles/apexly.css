@@ -545,3 +545,21 @@ button.log-panel, .log-head { display: flex; justify-content: space-between; ali
 .item-log-row input.input { flex: 0 1 110px; width: 110px; }
 .item-hand { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .log-activate { align-self: flex-start; background: var(--primary-soft); color: var(--primary); border: 1px solid color-mix(in oklab, var(--primary) 35%, transparent); }
+
+/* ---------- progreso por ejercicio y récords */
+.ex-card { scroll-margin-top: 84px; }
+.ex-select { width: auto; max-width: 100%; min-width: 180px; text-overflow: ellipsis; }
+.ex-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ex-facts > div { min-width: 0; }
+.ex-facts span, .ex-facts small { display: block; color: var(--muted); font-size: 12px; }
+.ex-facts b { display: block; margin: 4px 0 2px; font: 600 20px/1.2 var(--font-display); overflow-wrap: anywhere; }
+@media (max-width: 480px) { .ex-facts b { font-size: 16px; } .ex-select { width: 100%; } }
+.ex-metrics { flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.ex-wait { padding: 18px 0; font-size: 14px; }
+.ex-sessions { margin-top: 14px; font-size: 14px; }
+.ex-sessions > div { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.ex-sessions b { font-weight: 600; overflow-wrap: anywhere; }
+.ex-sessions > .btn { margin-top: 8px; }
+.log-record { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--ok); font-weight: 700; white-space: nowrap; }
+.log-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.log-foot a { flex: none; font-size: 12px; font-weight: 700; color: var(--primary); }

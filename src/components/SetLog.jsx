@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { KINDS, fieldInfo, fmtSession, fmtSet, getField, isEmptySet, setField } from '../lib/exercises'
 import { num, parseNumber } from '../lib/format'
+import { IconTrophy } from './Icons'
 
 /** Un valor con − y +; también se puede tocar el número y escribirlo. */
 function Stepper({ field, exercise, value, start, onChange }) {
@@ -40,10 +42,11 @@ function Stepper({ field, exercise, value, start, onChange }) {
 /**
  * Bajo un ejercicio: lo de la última vez, las series de hoy y los botones para
  * ajustar la próxima. Tocar una serie ya hecha la corrige.
+ *   record    serie con la que hoy superó su mejor marca (o null)
  *   next      valores propuestos para la próxima serie · onNext(v) los ajusta
  *   onSave(no, v) corrige una serie hecha · onUndo() quita la última
  */
-export default function SetLog({ item, count, sets, today, last, next, editable, open, onToggle, onNext, onSave, onUndo }) {
+export default function SetLog({ item, count, sets, today, last, record, next, editable, open, onToggle, onNext, onSave, onUndo }) {
   const { exercise } = item
   const [editing, setEditing] = useState(null) // serie hecha que se corrige
   useEffect(() => { if (!open || editing > count) setEditing(null) }, [open, editing, count])
@@ -52,17 +55,20 @@ export default function SetLog({ item, count, sets, today, last, next, editable,
   const todayText = fmtSession([...(today ?? [])].sort((a, b) => a[0] - b[0]).map(([, v]) => v), exercise)
   const lastText = last ? fmtSession(last.sets, exercise) : ''
 
-  if (!editable) return todayText ? <div className="log-panel readonly"><span className="log-line"><b>{todayText}</b></span></div> : null
+  const trophy = record && <span className="log-record"><IconTrophy size={12} /> ¡Récord!</span>
+
+  if (!editable) return todayText ? <div className="log-panel readonly"><span className="log-line"><b>{todayText}</b>{trophy}</span></div> : null
 
   if (!open) {
     return (
       <button type="button" className="log-panel log-closed" onClick={onToggle} aria-expanded="false">
-        <span className="log-line">{todayText ? <>Hoy: <b>{todayText}</b></> : lastText ? <>Última vez: <b>{lastText}</b></> : complete ? 'Sin anotar' : 'Anota con cuánto partes'}</span>
+        <span className="log-line">{todayText ? <>Hoy: <b>{todayText}</b>{trophy}</> : lastText ? <>Última vez: <b>{lastText}</b></> : complete ? 'Sin anotar' : 'Anota con cuánto partes'}</span>
         <span className="log-more">{!todayText && (complete || !lastText) ? 'Anotar' : complete ? 'Corregir' : 'Ajustar'}</span>
       </button>
     )
   }
 
+  const progressLink = (last || todayText) && <Link to={`/progreso?ejercicio=${exercise.id}`}>Ver progreso</Link>
   const no = editing ?? (complete ? null : count + 1)
   const value = editing ? today?.get(editing) : next
   const fields = KINDS[exercise.kind].fields
@@ -90,14 +96,17 @@ export default function SetLog({ item, count, sets, today, last, next, editable,
       )}
       {no !== null && (
         <>
-          <div className="log-title">{editing ? `Corrigiendo la serie ${no}` : sets > 1 ? `Serie ${no} de ${sets}` : 'Hoy'}</div>
+          <div className="log-title">{editing ? `Corrigiendo la serie ${no}` : sets > 1 ? `Serie ${no} de ${sets}` : 'Hoy'}{trophy}</div>
           <div className="log-steps">
             {fields.map((f) => <Stepper key={`${no}-${f}`} field={f} exercise={exercise} value={getField(value, f)} start={startOf(f)} onChange={(n) => change(f, n)} />)}
           </div>
-          <p className="log-hint">{editing ? 'Se guarda solo.' : isEmptySet(next) ? 'Es opcional: si lo dejas vacío, solo se suma la serie.' : 'Toca el ejercicio al terminar y queda anotado así.'}</p>
+          <div className="log-foot">
+            <p className="log-hint">{editing ? 'Se guarda solo.' : isEmptySet(next) ? 'Es opcional: si lo dejas vacío, solo se suma la serie.' : 'Toca el ejercicio al terminar y queda anotado así.'}</p>
+            {progressLink}
+          </div>
         </>
       )}
-      {no === null && <p className="log-hint">Listo. Toca una serie si necesitas corregirla.</p>}
+      {no === null && <div className="log-foot"><p className="log-hint">Listo. Toca una serie si necesitas corregirla.{trophy}</p>{progressLink}</div>}
     </div>
   )
 }

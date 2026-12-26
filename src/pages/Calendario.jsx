@@ -1,5 +1,5 @@
 import SetCheckRow from '../components/SetCounter'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import ExtraSection from '../components/ExtraSection'
 import PauseCard from '../components/PauseCard'
 import StreakMountain from '../components/StreakMountain'
@@ -9,7 +9,8 @@ import { IconCheck, IconChevL, IconChevR, IconDumbbell, IconFlame, IconHistory, 
 import { RestHelp } from '../components/RestTimer'
 import { markSeen, restEnabled, restTimer, seen, setRestEnabled } from '../lib/restTimer'
 import PageHead from '../components/PageHead'
-import { guessKind, lastSession } from '../lib/exercises'
+import { fmtSet, guessKind, lastSession, recordOn } from '../lib/exercises'
+import { useApp } from '../context/AppContext'
 import { useTraining } from '../context/TrainingContext'
 import { pct } from '../lib/format'
 import {
@@ -154,6 +155,10 @@ function StreakNotice({ notice }) {
 function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, setProgress, onToday }) {
   const celebrate = useCelebrate()
   const { exercises, logs, sessions, setLog } = useTraining()
+  const { notify } = useApp()
+  // La última serie se anota justo antes del ✓: el récord se mira con lo ya actualizado
+  const latest = useRef(sessions)
+  latest.current = sessions
   const stats = dayStats(routines, marks, iso)
   const notice = streakNotice(stats, iso, today, extrasOn(extras ?? [], iso).length > 0)
   const editable = canEditDate(iso, today)
@@ -187,9 +192,12 @@ function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, set
   async function onToggle(itemId) {
     const wasDone = done.has(doneKey(itemId, iso))
     const ok = await toggle(itemId, iso)
+    const items = stats.plan.flatMap((p) => p.items)
+    const item = items.find((i) => i.id === itemId)
+    const record = ok && !wasDone && recordOn(latest.current, item, iso)
     if (ok && !wasDone && stats.done + 1 === stats.total) {
-      celebrate({ kind: 'day', routineNames: stats.plan.map((p) => p.routine.name) })
-    }
+      celebrate({ kind: 'day', routineNames: stats.plan.map((p) => p.routine.name), records: items.filter((i) => recordOn(latest.current, i, iso)).map((i) => i.name) })
+    } else if (record) notify(`🏆 ¡Nuevo récord en ${item.name}! ${fmtSet(record, item.exercise)}`)
   }
 
   return (
@@ -282,6 +290,7 @@ function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, set
                         <SetCheckRow key={`${item.id}|${iso}`} item={item} checked={checked} setsDone={sets.get(doneKey(item.id, iso))?.sets} onSets={(n) => setProgress(item.id, iso, n, item.sets || 1)} log={item.exercise ? {
                           today: logs.get(doneKey(item.id, iso)),
                           last: lastSession(sessions, item, iso),
+                          record: recordOn(sessions, item, iso),
                           save: (no, value) => setLog(item.id, iso, no, value),
                           open: openId === item.id,
                           // Al terminar uno (undefined) se abre solo el siguiente

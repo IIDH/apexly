@@ -137,3 +137,72 @@ export function suggestSet(no, today, last) {
   if (prev && prev.kg != null && prev.kg !== (find(no - 1)?.kg ?? null)) return { ...base, kg: prev.kg }
   return base
 }
+
+// ------------------------------------------------------------ marcas y récords
+const maxOf = (sets, f) => sets.reduce((m, s) => (s[f] != null && (m === null || s[f] > m) ? s[f] : m), null)
+const sumOf = (sets, f) => (sets.some((s) => s[f] != null) ? sets.reduce((t, s) => t + (s[f] ?? 0), 0) : null)
+
+/** Lo que se puede graficar de cada tipo; `of` resume las series de una sesión (null = sin dato). */
+const METRICS = {
+  peso: [
+    { key: 'kg', label: 'Peso máximo', unit: 'kg', hint: 'El peso más alto que levantaste en cada sesión.', of: (s) => maxOf(s, 'kg') },
+    { key: 'vol', label: 'Volumen', unit: 'kg', hint: 'Kilos × repeticiones de todas las series: también sube si haces más repeticiones con el mismo peso.', of: (s) => sumOf(s.filter((x) => x.kg != null && x.reps != null).map((x) => ({ v: x.kg * x.reps })), 'v') },
+    { key: 'reps', label: 'Repeticiones', unit: 'reps', hint: 'Repeticiones de todas las series.', of: (s) => sumOf(s, 'reps') }
+  ],
+  corporal: [
+    { key: 'reps', label: 'Mejor serie', unit: 'reps', hint: 'La serie con más repeticiones de cada sesión.', of: (s) => maxOf(s, 'reps') },
+    { key: 'total', label: 'Total', unit: 'reps', hint: 'Repeticiones de todas las series.', of: (s) => sumOf(s, 'reps') },
+    { key: 'kg', label: 'Lastre', unit: 'kg', hint: 'El lastre más alto de cada sesión.', of: (s) => maxOf(s, 'kg') || null }
+  ],
+  tiempo: [
+    { key: 'sec', label: 'Mejor serie', unit: 's', hint: 'La serie más larga de cada sesión.', of: (s) => maxOf(s, 'sec') },
+    { key: 'total', label: 'Total', unit: 's', hint: 'Segundos de todas las series.', of: (s) => sumOf(s, 'sec') }
+  ],
+  cardio: [
+    { key: 'km', label: 'Distancia', unit: 'km', hint: 'Kilómetros de cada sesión.', of: (s) => sumOf(s, 'km') },
+    { key: 'min', label: 'Tiempo', unit: 'min', hint: 'Minutos de cada sesión.', of: (s) => (sumOf(s, 'sec') == null ? null : Math.round(sumOf(s, 'sec') / 6) / 10) }
+  ]
+}
+/** Medidas con datos en ese historial. */
+export const metricsFor = (exercise, history) => METRICS[exercise.kind].filter((m) => history.some((h) => m.of(h.sets) != null))
+
+// Orden de una marca: primero más peso (o distancia); a igual peso, más repeticiones.
+// En cardio, a igual distancia gana el menor tiempo.
+function score(s, kind) {
+  if (kind === 'tiempo') return [s.sec ?? 0, 0]
+  if (kind === 'cardio') return s.km ? [s.km, s.sec ? -s.sec : -Infinity] : [0, s.sec ?? 0]
+  return [s.kg ?? 0, s.reps ?? 0]
+}
+const beats = (a, b, kind) => {
+  const [x, y] = [score(a, kind), score(b, kind)]
+  return x[0] !== y[0] ? x[0] > y[0] : x[1] > y[1]
+}
+const bestSet = (sets, kind) => sets.reduce((best, s) => (!best || beats(s, best, kind) ? s : best), null)
+
+/**
+ * Historial de un ejercicio, del día más antiguo al más nuevo: [{ iso, sets, best, record }].
+ * record: ese día superó todo lo anterior (el primer día no cuenta: aún no hay qué superar).
+ */
+export function exerciseHistory(list, kind) {
+  const byDay = new Map()
+  for (const s of [...(list ?? [])].reverse()) byDay.set(s.iso, [...(byDay.get(s.iso) ?? []), ...s.sets])
+  let top = null
+  return [...byDay].map(([iso, sets]) => {
+    const best = bestSet(sets, kind)
+    const record = !!top && beats(best, top, kind)
+    if (!top || record) top = best
+    return { iso, sets, best, record }
+  })
+}
+
+/** Serie con la que este ítem superó ese día su mejor marca anterior; null si no hubo récord. */
+export function recordOn(sessions, item, iso) {
+  if (!item.exercise) return null
+  const { id, kind } = item.exercise
+  const list = sessions.get(id) ?? []
+  const now = list.find((s) => s.iso === iso && s.itemId === item.id)
+  const before = bestSet(list.filter((s) => s.iso < iso).flatMap((s) => s.sets), kind)
+  if (!now || !before) return null
+  const best = bestSet(now.sets, kind)
+  return beats(best, before, kind) ? best : null
+}

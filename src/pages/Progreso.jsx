@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useLevel } from '../components/Celebration'
+import ExerciseProgress from '../components/ExerciseProgress'
 import { ChartTip, Kpi, axisProps, gridProps } from '../components/Charts'
 import { IconBolt, IconCalendar, IconChart, IconFlame, IconInstagram, IconShare, IconTrophy } from '../components/Icons'
 import { StoryMode, useStoryShare } from '../components/ShareStory'
@@ -107,6 +108,8 @@ export default function Progreso() {
           <div><b className="num">{w.totals.all}</b><span>en total</span></div>
         </div>
       </div>
+
+      <ExerciseProgress />
 
       <div className="card dc-rise range-card" style={{ marginTop: 18 }}>
         <div className="card-head">

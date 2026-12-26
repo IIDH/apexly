@@ -12,7 +12,7 @@ import { goalText, isEmptySet, suggestSet } from '../lib/exercises'
  * setsDone: series hechas si está a medias; onSets(n) las guarda.
  *
  * log (solo si el ejercicio anota kilos, reps, tiempo o distancia):
- *   { today: Map serie → valores, last: última sesión, save(no, v), open, onOpen(abierto, siguiente) }
+ *   { today: Map serie → valores, last: última sesión, record: serie récord de hoy, save(no, v), open, onOpen(abierto, siguiente) }
  * Ahí tocar un ejercicio terminado abre sus series en vez de desmarcarlo, para
  * no perder lo anotado por un toque de más.
  */
@@ -146,6 +146,7 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
           sets={sets}
           today={log.today}
           last={log.last}
+          record={log.record}
           next={checked ? null : proposal(count + 1)}
           editable={editable}
           open={log.open}
