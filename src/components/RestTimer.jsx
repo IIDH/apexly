@@ -209,6 +209,7 @@ export function RestHelp({ onClose, intro = false }) {
       </ol>
       <div className="help-tips">
         <p><b>¿Te equivocaste de serie?</b> Mantén presionado el ejercicio para restar una.</p>
+        <p><b>¿Anotas kilos o repeticiones?</b> Se propone lo de la última vez: ajústalo con − y + antes de tocar. Toca una serie hecha para corregirla.</p>
         <p><b>Ojo:</b> si bloqueas el teléfono o cambias de app, el aviso puede no sonar, pero el tiempo sigue bien al volver.</p>
       </div>
     </Sheet>

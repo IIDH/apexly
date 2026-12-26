@@ -9,6 +9,7 @@ import { IconCheck, IconChevL, IconChevR, IconDumbbell, IconFlame, IconHistory, 
 import { RestHelp } from '../components/RestTimer'
 import { markSeen, restEnabled, restTimer, seen, setRestEnabled } from '../lib/restTimer'
 import PageHead from '../components/PageHead'
+import { guessKind, lastSession } from '../lib/exercises'
 import { useTraining } from '../context/TrainingContext'
 import { pct } from '../lib/format'
 import {
@@ -152,6 +153,7 @@ function StreakNotice({ notice }) {
 
 function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, setProgress, onToday }) {
   const celebrate = useCelebrate()
+  const { exercises, logs, sessions, setLog } = useTraining()
   const stats = dayStats(routines, marks, iso)
   const notice = streakNotice(stats, iso, today, extrasOn(extras ?? [], iso).length > 0)
   const editable = canEditDate(iso, today)
@@ -162,6 +164,12 @@ function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, set
   const [restOn, setRestOn] = useState({})
   const [help, setHelp] = useState(null) // null | 'intro' | 'info'
   const [tipSeen, setTipSeen] = useState(() => seen('sets'))
+  const [logTip, setLogTip] = useState(() => !seen('log'))
+  // Ejercicio con sus series abiertas: el que se toca o, si no, el primero sin terminar
+  const [opened, setOpened] = useState({ iso: null, id: undefined })
+  const loggable = stats.plan.flatMap((p) => p.items).filter((i) => i.exercise)
+  const openId = opened.iso === iso && opened.id !== undefined ? opened.id : loggable.find((i) => !done.has(doneKey(i.id, iso)))?.id
+  const canLogMore = exercises !== null && !loggable.length && stats.plan.some((p) => p.items.some((i) => guessKind(i.name)))
   const isRestOn = (id) => restOn[id] ?? restEnabled(id)
   function toggleRest(id) {
     const on = !isRestOn(id)
@@ -236,6 +244,13 @@ function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, set
               <button type="button" className="icon-mini" onClick={() => { markSeen('sets'); setTipSeen(true) }} aria-label="Entendido"><IconX size={13} /></button>
             </div>
           )}
+          {editable && logTip && canLogMore && (
+            <div className="sets-tip">
+              <span aria-hidden="true">🏋️</span>
+              <div><b>Ahora puedes anotar kilos y repeticiones.</b> <Link to="/rutinas">Edita tu rutina</Link> y toca “Anotar kilos y repeticiones”.</div>
+              <button type="button" className="icon-mini" onClick={() => { markSeen('log'); setLogTip(false) }} aria-label="Entendido"><IconX size={13} /></button>
+            </div>
+          )}
           {stats.plan.map(({ routine, items }) => {
             const rDone = items.filter((i) => done.has(doneKey(i.id, iso))).length
             const withSets = items.some((i) => i.sets > 0)
@@ -263,8 +278,15 @@ function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, set
                   {items.map((item) => {
                     const checked = done.has(doneKey(item.id, iso))
                     return (
-                      item.sets > 0 ? (
-                        <SetCheckRow key={item.id} item={item} checked={checked} setsDone={sets.get(doneKey(item.id, iso))?.sets} onSets={(n) => setProgress(item.id, iso, n, item.sets)} editable={editable} missed={isPast && !editable && !checked} onToggle={() => onToggle(item.id)} restOn={editable && isRestOn(routine.id)} />
+                      item.sets > 0 || item.exercise ? (
+                        <SetCheckRow key={`${item.id}|${iso}`} item={item} checked={checked} setsDone={sets.get(doneKey(item.id, iso))?.sets} onSets={(n) => setProgress(item.id, iso, n, item.sets || 1)} log={item.exercise ? {
+                          today: logs.get(doneKey(item.id, iso)),
+                          last: lastSession(sessions, item, iso),
+                          save: (no, value) => setLog(item.id, iso, no, value),
+                          open: openId === item.id,
+                          // Al terminar uno (undefined) se abre solo el siguiente
+                          onOpen: (open, next) => setOpened({ iso, id: open ? item.id : next ? undefined : null })
+                        } : null} editable={editable} missed={isPast && !editable && !checked} onToggle={() => onToggle(item.id)} restOn={editable && isRestOn(routine.id)} />
                       ) : (
                         <label key={item.id} className={`check-row ${checked ? 'checked' : ''} ${!editable ? 'readonly' : ''} ${isPast && !editable && !checked ? 'missed' : ''}`}>
                           <input type="checkbox" checked={checked} disabled={!editable} onChange={() => onToggle(item.id)} />

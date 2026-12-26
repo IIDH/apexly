@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { buildSessions } from '../lib/exercises'
+import { mergeLogs, saveLog, withLog } from '../lib/setLogs'
 import { mergeSets, saveSets } from '../lib/setProgress'
 import { buildMarks, doneKey, earliestStart, progressHistory, todayISO } from '../lib/training'
 import { useApp } from './AppContext'
@@ -29,6 +31,8 @@ export function TrainingProvider({ children }) {
   const [fixedExtras, setFixedExtras] = useState([])
   const [done, setDone] = useState(() => new Set())
   const [sets, setSets] = useState(() => new Map()) // series sueltas de ejercicios sin terminar
+  const [exercises, setExercises] = useState(null) // null = falta 0010_exercise_log.sql: solo checks
+  const [logs, setLogs] = useState(() => new Map()) // kilos, reps y tiempo de cada serie
   const [error, setError] = useState(null)
   const [today, setToday] = useState(todayISO)
 
@@ -46,7 +50,7 @@ export function TrainingProvider({ children }) {
   const load = useCallback(async () => {
     if (!user) return
     try {
-      const [r, s, i, g, e, x, pl, pa, fx] = await Promise.all([
+      const [r, s, i, g, e, x, pl, pa, fx, exs] = await Promise.all([
         fetchAll(() => supabase.from('routines').select('*').order('created_at')),
         fetchAll(() => supabase.from('routine_schedules').select('*').order('valid_from')),
         fetchAll(() => supabase.from('routine_items').select('*').order('position')),
@@ -58,12 +62,15 @@ export function TrainingProvider({ children }) {
         fetchAll(() => supabase.from('plans').select('*').order('start_on')).catch(() => []),
         fetchAll(() => supabase.from('pauses').select('*').order('start_on')).catch(() => []),
         // Clases fijas (0007_fixed_extras.sql): opcionales hasta correr la migración
-        fetchAll(() => supabase.from('fixed_extras').select('*').order('created_at')).catch(() => [])
+        fetchAll(() => supabase.from('fixed_extras').select('*').order('created_at')).catch(() => []),
+        // Ejercicios con registro (0010_exercise_log.sql): opcionales hasta correr la migración
+        fetchAll(() => supabase.from('exercises').select('*').order('name').order('id')).catch(() => null)
       ])
+      const exById = new Map((exs ?? []).map((y) => [y.id, y]))
       const list = r.map((x) => ({
         ...x,
         schedules: s.filter((y) => y.routine_id === x.id),
-        items: i.filter((y) => y.routine_id === x.id),
+        items: i.filter((y) => y.routine_id === x.id).map((y) => ({ ...y, exercise: exById.get(y.exercise_id) ?? null })),
         // Cada rutina conoce las pausas para saber qué días no cuentan
         pauses: pa
       }))
@@ -75,6 +82,9 @@ export function TrainingProvider({ children }) {
       const sp = since
         ? await fetchAll(() => supabase.from('set_progress').select('item_id, done_on, sets_done, sets_total').gte('done_on', since).order('done_on').order('item_id')).catch(() => [])
         : []
+      const lg = since && exs
+        ? await fetchAll(() => supabase.from('set_logs').select('item_id, done_on, set_no, weight_kg, reps, seconds, distance_m').gte('done_on', since).order('done_on').order('item_id').order('set_no'))
+        : []
       const doneSet = new Set(c.map((x) => doneKey(x.item_id, x.done_on)))
       setRoutines(list)
       setGoals(g.map((x) => ({ ...x, entries: e.filter((y) => y.goal_id === x.id) })))
@@ -84,6 +94,8 @@ export function TrainingProvider({ children }) {
       setFixedExtras(fx)
       setDone(doneSet)
       setSets(mergeSets(sp, i, doneSet))
+      setExercises(exs)
+      setLogs(exs ? mergeLogs(lg, i) : new Map())
       setError(null)
     } catch (err) {
       setError(friendlyError(err))
@@ -104,6 +116,12 @@ export function TrainingProvider({ children }) {
       return next
     })
     saveSets(itemId, iso, n, total)
+  }, [])
+
+  /** Anota kilos, reps, tiempo o distancia de una serie (null = borra). */
+  const setLog = useCallback((itemId, iso, no, value) => {
+    setLogs((prev) => withLog(prev, itemId, iso, no, value))
+    saveLog(itemId, iso, no, value)
   }, [])
 
   /** Marca o desmarca un ejercicio (actualiza en pantalla al instante y revierte si falla). */
@@ -134,12 +152,13 @@ export function TrainingProvider({ children }) {
     return true
   }, [done, sets, setProgress, notify])
 
+  const sessions = useMemo(() => buildSessions(routines, logs), [routines, logs])
   const marks = useMemo(() => buildMarks(done, sets), [done, sets])
   const progress = useMemo(() => (routines ? progressHistory(routines, marks, today, extras ?? []) : null), [routines, marks, today, extras])
 
   const value = useMemo(
-    () => ({ routines, goals, extras, plans, pauses, fixedExtras, done, sets, marks, error, today, progress, reload: load, toggle, setProgress }),
-    [routines, goals, extras, plans, pauses, fixedExtras, done, sets, marks, error, today, progress, load, toggle, setProgress]
+    () => ({ routines, goals, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, sessions, error, today, progress, reload: load, toggle, setProgress, setLog }),
+    [routines, goals, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, sessions, error, today, progress, load, toggle, setProgress, setLog]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

@@ -12,6 +12,7 @@ Rutinas de entrenamiento en un calendario: checklist diario, historial, metas co
 - **Racha (semanas):** se enciende con tu primer día entrenado. Una semana suma si haces al menos el 50 % de cada uno de sus días de rutina (un día bajo eso con actividad extra cuenta como salvado). Semanas sin rutina o en pausa no suman ni cortan. Se corta si un día de rutina queda bajo el 50 % pasado el plazo de 3 días; el panel del día avisa cuánto falta y hasta cuándo. También se muestran los días entrenados (en la racha, este mes, este año y en total).
 - **Niveles (meses):** un mes sube un nivel si completas al menos el 80 % de lo programado; cada actividad extra suma +5 % (tope +10 % al mes). Un mes bajo el 80 % vuelve el nivel a cero; un mes sin nada programado no suma ni corta.
 - **Series sueltas:** un ejercicio a medias suma en proporción (2 de 3 series = 0,67) al día y al mes. Se guardan en `set_progress` (`0009_set_progress.sql`).
+- **Kilos, repeticiones y tiempo:** cada ejercicio puede anotar peso × reps, peso corporal (con lastre), tiempo o distancia. Al tocar una serie queda lo de la última vez, ajustable con − y +. El mismo ejercicio en dos rutinas comparte historial (`0010_exercise_log.sql`).
 - **Metas:** consistencia mensual (%), días completos al mes o una medida personal con registros (peso, kilos, tiempos…). Cada una tiene su gráfico.
 
 ## Puesta en marcha

@@ -2,18 +2,28 @@ import { useRef, useState } from 'react'
 import { fmtRest, rememberRest, restFor, restTimer } from '../lib/restTimer'
 import { IconCheck } from './Icons'
 import { RestPicker, primeAudio } from './RestTimer'
+import SetLog from './SetLog'
+import { goalText, isEmptySet, suggestSet } from '../lib/exercises'
 
 /**
  * Ejercicio con series: cada toque suma una serie y el cuadro muestra cuántas
  * llevas (como una burbuja de notificación). En la última se marca ✓.
  * Mantener presionado resta una serie; tocar un ejercicio terminado lo desmarca.
  * setsDone: series hechas si está a medias; onSets(n) las guarda.
+ *
+ * log (solo si el ejercicio anota kilos, reps, tiempo o distancia):
+ *   { today: Map serie → valores, last: última sesión, save(no, v), open, onOpen(abierto, siguiente) }
+ * Ahí tocar un ejercicio terminado abre sus series en vez de desmarcarlo, para
+ * no perder lo anotado por un toque de más.
  */
-export default function SetCheckRow({ item, checked, setsDone = 0, editable, missed, onToggle, onSets, restOn = false }) {
-  const sets = item.sets
+export default function SetCheckRow({ item, checked, setsDone = 0, editable, missed, onToggle, onSets, log = null, restOn = false }) {
+  const sets = item.sets || 1
+  const [draft, setDraft] = useState(null) // ajuste de la próxima serie: { no, value }
   const count = checked ? sets : Math.min(setsDone, sets)
   const press = useRef({ timer: null, long: false })
   const [picking, setPicking] = useState(null) // serie recién terminada, esperando que elija el descanso
+
+  const proposal = (no) => (draft?.no === no ? draft.value : suggestSet(no, log.today, log.last))
 
   const buzz = (p) => navigator.vibrate?.(p)
 
@@ -24,11 +34,18 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
     }
     if (!editable) return
     primeAudio()
+    if (checked && log) return log.onOpen(!log.open)
     if (checked) {
       restTimer.cancelFor(item.id)
       return onToggle()
     }
     const next = count + 1
+    if (log) {
+      const value = proposal(next)
+      if (!isEmptySet(value)) log.save(next, value)
+      setDraft(null)
+      log.onOpen(next < sets, true)
+    }
     if (next >= sets) {
       buzz([30, 60, 30])
       restTimer.cancelFor(item.id) // después de la última serie no hay descanso
@@ -50,17 +67,25 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
     press.current.timer = setTimeout(() => {
       press.current.long = true
       buzz(40)
-      if (checked) onToggle()
-      restTimer.cancelFor(item.id)
-      onSets(count - 1)
+      undo()
     }, 550)
+  }
+  function undo() {
+    if (checked) onToggle()
+    restTimer.cancelFor(item.id)
+    onSets(count - 1)
+    if (log) {
+      if (log.today?.has(count)) log.save(count, null)
+      setDraft(null)
+      log.onOpen(true)
+    }
   }
   const endPress = () => clearTimeout(press.current.timer)
 
   const counting = count > 0 && !checked
   const rest = restOn ? restFor(item) : 0
-  return (
-    <>
+  const goal = goalText(item)
+  const row = (
     <button
       type="button"
       className={`check-row set-row ${checked ? 'checked' : ''} ${!editable ? 'readonly' : ''} ${missed ? 'missed' : ''}`}
@@ -71,7 +96,7 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
       onPointerCancel={endPress}
       onContextMenu={(e) => e.preventDefault()}
       disabled={!editable}
-      aria-label={`${item.name}: ${checked ? 'completo' : `serie ${count} de ${sets}`}. Toca para sumar una serie.`}
+      aria-label={`${item.name}: ${checked ? 'completo' : `serie ${count} de ${sets}`}. ${checked && log ? 'Toca para ver sus series.' : 'Toca para sumar una serie.'}`}
     >
       <span className={`check-box ${counting ? 'counting' : ''}`} aria-hidden="true">
         {checked ? <IconCheck size={14} /> : counting ? <b key={count} className="set-badge num">{count}</b> : null}
@@ -79,8 +104,8 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
       <span style={{ minWidth: 0 }}>
         <span className="check-name">{item.name}</span>
         <span className="check-detail">
-          {counting ? <b className="set-progress">{count} de {sets} series</b> : `${sets} series`}
-          {restOn && (
+          {counting ? <b className="set-progress">{count} de {sets} series</b> : item.sets ? `${sets} series` : ''}{goal ? `${item.sets ? ' × ' : ''}${goal}` : ''}
+          {restOn && item.sets > 0 && (
             <>
               {' · '}
               <span
@@ -105,10 +130,32 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
               </span>
             </>
           )}
-          {item.detail ? ` · ${item.detail}` : ''}
+          {item.detail ? `${item.sets || goal ? ' · ' : ''}${item.detail}` : ''}
         </span>
       </span>
     </button>
+  )
+  return (
+    <>
+    {log ? (
+      <div className={`log-item ${log.open && editable ? 'open' : ''}`}>
+        {row}
+        <SetLog
+          item={item}
+          count={count}
+          sets={sets}
+          today={log.today}
+          last={log.last}
+          next={checked ? null : proposal(count + 1)}
+          editable={editable}
+          open={log.open}
+          onToggle={() => log.onOpen(!log.open)}
+          onNext={(value) => setDraft({ no: count + 1, value })}
+          onSave={log.save}
+          onUndo={undo}
+        />
+      </div>
+    ) : row}
     {picking != null && (
       <RestPicker
         itemName={item.name}
