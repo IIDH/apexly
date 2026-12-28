@@ -1,25 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { buildSessions } from '../lib/exercises'
-import { mergeLogs, saveLog, withLog } from '../lib/setLogs'
+import { fetchAll, fetchBaseline, fetchDone, fetchOlderLogs, fetchRecentLogs, recentStart } from '../lib/history'
+import { addOlderLogs, mergeLogs, saveLog, withLog } from '../lib/setLogs'
 import { mergeSets, saveSets } from '../lib/setProgress'
 import { buildMarks, doneKey, earliestStart, progressHistory, todayISO } from '../lib/training'
 import { useApp } from './AppContext'
 
 const Ctx = createContext(null)
-
-/** Supabase entrega máximo 1000 filas por consulta: pagina hasta traer todo. */
-async function fetchAll(build) {
-  const size = 1000
-  const rows = []
-  for (let from = 0; ; from += size) {
-    const { data, error } = await build().range(from, from + size - 1)
-    if (error) throw error
-    rows.push(...data)
-    if (data.length < size) return rows
-  }
-}
 
 export function TrainingProvider({ children }) {
   const { user, notify } = useApp()
@@ -32,6 +21,9 @@ export function TrainingProvider({ children }) {
   const [sets, setSets] = useState(() => new Map()) // series sueltas de ejercicios sin terminar
   const [exercises, setExercises] = useState(null) // null = falta 0010_exercise_log.sql: solo checks
   const [logs, setLogs] = useState(() => new Map()) // kilos, reps y tiempo de cada serie
+  // Series más antiguas que `from`: 'partial' (solo récords y última vez) | 'loading' | 'error' | 'full'
+  const [older, setOlder] = useState({ from: null, status: 'full' })
+  const olderRef = useRef(null) // { userId, from, rows, full, job }: se conserva al recargar
   const [error, setError] = useState(null)
   const [today, setToday] = useState(todayISO)
 
@@ -72,17 +64,18 @@ export function TrainingProvider({ children }) {
         pauses: pa
       }))
       const since = earliestStart(list)
-      const c = since
-        ? await fetchAll(() => supabase.from('completions').select('item_id, done_on').gte('done_on', since).order('done_on'))
-        : []
-      // Series sueltas (0009_set_progress.sql): sin la migración quedan solo en el teléfono
-      const sp = since
-        ? await fetchAll(() => supabase.from('set_progress').select('item_id, done_on, sets_done, sets_total').gte('done_on', since).order('done_on').order('item_id')).catch(() => [])
-        : []
-      const lg = since && exs
-        ? await fetchAll(() => supabase.from('set_logs').select('item_id, done_on, set_no, weight_kg, reps, seconds, distance_m').gte('done_on', since).order('done_on').order('item_id').order('set_no'))
-        : []
-      const doneSet = new Set(c.map((x) => doneKey(x.item_id, x.done_on)))
+      if (olderRef.current?.userId !== user.id) olderRef.current = { userId: user.id, from: recentStart(todayISO()), rows: null, full: false }
+      const old = olderRef.current
+      const [doneSet, sp, lg] = since
+        ? await Promise.all([
+          fetchDone(since),
+          // Series sueltas (0009_set_progress.sql): sin la migración quedan solo en el teléfono
+          fetchAll(() => supabase.from('set_progress').select('item_id, done_on, sets_done, sets_total').gte('done_on', since).order('done_on').order('item_id')).catch(() => []),
+          exs ? fetchRecentLogs(old.from) : [],
+          exs && !old.full && since < old.from ? fetchBaseline(old.from).then((b) => { if (!old.full) Object.assign(old, b) }) : null
+        ])
+        : [new Set(), [], []]
+      if (olderRef.current !== old) return // cambió la cuenta mientras cargaba
       setRoutines(list)
       setExtras(x)
       setPlans(pl)
@@ -91,7 +84,9 @@ export function TrainingProvider({ children }) {
       setDone(doneSet)
       setSets(mergeSets(sp, i, doneSet))
       setExercises(exs)
-      setLogs(exs ? mergeLogs(lg, i) : new Map())
+      setLogs(exs ? mergeLogs([...(old.rows ?? []), ...lg], i) : new Map())
+      const complete = !exs || !since || since >= old.from || old.full
+      setOlder((v) => ({ from: old.from, status: complete ? 'full' : old.job ? 'loading' : v.status === 'error' ? 'error' : 'partial' }))
       setError(null)
     } catch (err) {
       setError(friendlyError(err))
@@ -101,6 +96,21 @@ export function TrainingProvider({ children }) {
   }, [user])
 
   useEffect(() => { load() }, [load])
+
+  /** Pide las series antiguas completas (una vez por sesión). */
+  const loadOlder = useCallback(() => {
+    const old = olderRef.current
+    if (!old || old.full || old.job) return
+    setOlder({ from: old.from, status: 'loading' })
+    old.job = fetchOlderLogs(old.from).then((rows) => {
+      Object.assign(old, { rows, full: true })
+      if (olderRef.current !== old) return
+      setLogs((prev) => addOlderLogs(prev, rows))
+      setOlder({ from: old.from, status: 'full' })
+    }).catch(() => {
+      if (olderRef.current === old) setOlder({ from: old.from, status: 'error' })
+    }).finally(() => { old.job = null })
+  }, [])
 
   /** Guarda las series hechas de un ejercicio sin terminar (0 = ninguna). */
   const setProgress = useCallback((itemId, iso, n, total) => {
@@ -152,8 +162,8 @@ export function TrainingProvider({ children }) {
   const progress = useMemo(() => (routines ? progressHistory(routines, marks, today, extras ?? []) : null), [routines, marks, today, extras])
 
   const value = useMemo(
-    () => ({ routines, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, sessions, error, today, progress, reload: load, toggle, setProgress, setLog }),
-    [routines, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, sessions, error, today, progress, load, toggle, setProgress, setLog]
+    () => ({ routines, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, older, loadOlder, sessions, error, today, progress, reload: load, toggle, setProgress, setLog }),
+    [routines, extras, plans, pauses, fixedExtras, done, sets, marks, exercises, logs, older, loadOlder, sessions, error, today, progress, load, toggle, setProgress, setLog]
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

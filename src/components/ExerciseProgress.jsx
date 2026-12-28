@@ -28,7 +28,7 @@ function niceTicks(values) {
 
 /** Progreso de cada ejercicio con registro: gráfico, mejor marca y sesiones. */
 export default function ExerciseProgress() {
-  const { exercises, sessions, today } = useTraining()
+  const { exercises, sessions, today, older, loadOlder } = useTraining()
   const [params] = useSearchParams()
   const wanted = params.get('ejercicio') // enlace desde el panel del día
   const [picked, setPicked] = useState(null)
@@ -42,11 +42,34 @@ export default function ExerciseProgress() {
   const exercise = options.find((e) => e.id === (picked ?? wanted)) ?? options[0]
   const history = useMemo(() => (exercise ? exerciseHistory(sessions.get(exercise.id), exercise.kind) : []), [exercise, sessions])
 
+  // El gráfico y la mejor marca necesitan el historial completo
+  useEffect(() => {
+    if (older.status === 'partial') loadOlder()
+  }, [older.status, loadOlder])
+
   useEffect(() => {
     if (wanted) card.current?.scrollIntoView({ block: 'start' })
   }, [wanted])
 
   if (exercises === null) return null // falta la migración: la app funciona solo con checks
+  if (exercise && older.status !== 'full') {
+    return (
+      <div ref={card} className="card dc-rise ex-card" style={{ marginTop: 18 }}>
+        <h3 className="card-title">Progreso por ejercicio</h3>
+        {older.status === 'error' ? (
+          <>
+            <p className="card-sub">No se pudo cargar tu historial completo. Revisa tu conexión.</p>
+            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }} onClick={loadOlder}>Reintentar</button>
+          </>
+        ) : (
+          <>
+            <p className="card-sub" role="status">Cargando tu historial…</p>
+            <div className="skeleton" style={{ height: 300, marginTop: 14 }} />
+          </>
+        )}
+      </div>
+    )
+  }
   if (!exercise) {
     return (
       <div className="card dc-rise" style={{ marginTop: 18 }}>

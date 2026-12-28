@@ -13,6 +13,7 @@ Rutinas de entrenamiento en un calendario: checklist diario, historial, progreso
 - **Niveles (meses):** un mes sube un nivel si completas al menos el 80 % de lo programado; cada actividad extra suma +5 % (tope +10 % al mes). Un mes bajo el 80 % vuelve el nivel a cero; un mes sin nada programado no suma ni corta.
 - **Series sueltas:** un ejercicio a medias suma en proporción (2 de 3 series = 0,67) al día y al mes. Se guardan en `set_progress` (`0009_set_progress.sql`).
 - **Kilos, repeticiones y tiempo:** cada ejercicio puede anotar peso × reps, peso corporal (con lastre), tiempo o distancia. Al tocar una serie queda lo de la última vez, ajustable con − y +. El mismo ejercicio en dos rutinas comparte historial (`0010_exercise_log.sql`). En Progreso, cada ejercicio tiene su gráfico, su mejor marca y sus récords 🏆 (más peso o, a igual peso, más repeticiones).
+- **Carga liviana:** al abrir se descargan solo las series de los últimos 3 meses; las anteriores se piden en Progreso o al ver un día antiguo (`0011_light_history.sql`; sin ella se descarga todo).
 
 ## Puesta en marcha
 

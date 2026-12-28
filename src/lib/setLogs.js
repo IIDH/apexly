@@ -16,6 +16,17 @@ const fromRow = (r) => ({
   km: r.distance_m == null ? null : r.distance_m / 1000
 })
 
+/** Filas de Supabase → Map `${item_id}|${fecha}` → Map serie → valores. */
+function rowsToLogs(rows) {
+  const out = new Map()
+  for (const r of rows) {
+    const key = doneKey(r.item_id, r.done_on)
+    if (!out.has(key)) out.set(key, new Map())
+    out.get(key).set(r.set_no, fromRow(r))
+  }
+  return out
+}
+
 /** Guarda una serie (vacía o null = borra lo anotado). */
 export function saveLog(itemId, iso, no, value) {
   const key = `${doneKey(itemId, iso)}|${no}`
@@ -42,14 +53,16 @@ export function withLog(logs, itemId, iso, no, value) {
   return next
 }
 
+/** Agrega las series antiguas completas; ya no se editan, así que mandan sobre lo parcial. */
+export function addOlderLogs(logs, rows) {
+  const next = new Map(logs)
+  for (const [key, day] of rowsToLogs(rows)) next.set(key, day)
+  return next
+}
+
 /** Une lo de Supabase con lo pendiente del teléfono: Map `${item_id}|${fecha}` → Map serie → valores. */
 export function mergeLogs(rows, items) {
-  let out = new Map()
-  for (const r of rows) {
-    const key = doneKey(r.item_id, r.done_on)
-    if (!out.has(key)) out.set(key, new Map())
-    out.get(key).set(r.set_no, fromRow(r))
-  }
+  let out = rowsToLogs(rows)
   const own = new Set(items.map((i) => i.id))
   let keys = []
   try { keys = Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)) } catch { /* sin almacenamiento */ }

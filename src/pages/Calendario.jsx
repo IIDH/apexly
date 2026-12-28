@@ -1,5 +1,5 @@
 import SetCheckRow from '../components/SetCounter'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import ExtraSection from '../components/ExtraSection'
 import PauseCard from '../components/PauseCard'
 import StreakMountain from '../components/StreakMountain'
@@ -154,7 +154,7 @@ function StreakNotice({ notice }) {
 
 function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, setProgress, onToday }) {
   const celebrate = useCelebrate()
-  const { exercises, logs, sessions, setLog } = useTraining()
+  const { exercises, logs, sessions, setLog, older, loadOlder } = useTraining()
   const { notify } = useApp()
   // La última serie se anota justo antes del ✓: el récord se mira con lo ya actualizado
   const latest = useRef(sessions)
@@ -174,6 +174,11 @@ function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, set
   const [opened, setOpened] = useState({ iso: null, id: undefined })
   const loggable = stats.plan.flatMap((p) => p.items).filter((i) => i.exercise)
   const openId = opened.iso === iso && opened.id !== undefined ? opened.id : loggable.find((i) => !done.has(doneKey(i.id, iso)))?.id
+  // Un día más antiguo que lo cargado al abrir: sus series se piden ahora
+  const needsOlder = loggable.length > 0 && !!older.from && iso < older.from && older.status !== 'full'
+  useEffect(() => {
+    if (needsOlder && older.status === 'partial') loadOlder()
+  }, [needsOlder, older.status, loadOlder])
   const canLogMore = exercises !== null && !loggable.length && stats.plan.some((p) => p.items.some((i) => guessKind(i.name)))
   const isRestOn = (id) => restOn[id] ?? restEnabled(id)
   function toggleRest(id) {
@@ -244,6 +249,13 @@ function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, set
               <div>{isFuture ? 'Aún no llega este día: así se verá tu checklist.' : 'Historial de solo lectura. Puedes marcar ejercicios de hoy y de los últimos 3 días.'}</div>
             </div>
           )}
+          {needsOlder && (
+            <div className="row muted" role="status" style={{ gap: 10, fontSize: 13 }}>
+              {older.status === 'error'
+                ? <>No se pudo cargar lo que anotaste ese día. <button type="button" className="btn btn-ghost btn-sm" onClick={loadOlder}>Reintentar</button></>
+                : 'Cargando lo que anotaste ese día…'}
+            </div>
+          )}
           <StreakNotice notice={notice} />
           {editable && hasSets && !tipSeen && (
             <div className="sets-tip">
@@ -288,9 +300,9 @@ function DayPanel({ iso, routines, extras, done, sets, marks, today, toggle, set
                     return (
                       item.sets > 0 || item.exercise ? (
                         <SetCheckRow key={`${item.id}|${iso}`} item={item} checked={checked} setsDone={sets.get(doneKey(item.id, iso))?.sets} onSets={(n) => setProgress(item.id, iso, n, item.sets || 1)} log={item.exercise ? {
-                          today: logs.get(doneKey(item.id, iso)),
-                          last: lastSession(sessions, item, iso),
-                          record: recordOn(sessions, item, iso),
+                          today: needsOlder ? undefined : logs.get(doneKey(item.id, iso)),
+                          last: needsOlder ? null : lastSession(sessions, item, iso),
+                          record: needsOlder ? null : recordOn(sessions, item, iso),
                           save: (no, value) => setLog(item.id, iso, no, value),
                           open: openId === item.id,
                           // Al terminar uno (undefined) se abre solo el siguiente
