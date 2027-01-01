@@ -1,10 +1,30 @@
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+/** Commit que se compila: lo entrega Vercel; en el computador se le pregunta a git. */
+function commitId() {
+  if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return ''
+  }
+}
+const build = { builtAt: new Date().toISOString(), commit: commitId() }
+
 export default defineConfig({
+  // Versión que muestra Ajustes; /version.json permite saber si hay una más nueva
+  define: { __APP_BUILD__: JSON.stringify(build) },
   plugins: [
     react(),
+    {
+      name: 'apexly-version',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) })
+      }
+    },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],

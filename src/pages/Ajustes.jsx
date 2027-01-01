@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import PageHead from '../components/PageHead'
 import { DataCard, MfaCard } from '../components/SecuritySettings'
+import VersionRow from '../components/VersionRow'
 import { IconDownload, IconLogout } from '../components/Icons'
 import { useApp } from '../context/AppContext'
 import { friendlyError } from '../lib/format'
@@ -97,6 +98,7 @@ export default function Ajustes() {
               </div>
               <button className="btn btn-ghost btn-sm" onClick={install} disabled={!canInstall}><IconDownload size={14} /> Instalar</button>
             </div>
+            <VersionRow />
             <div className="list-row" style={{ gridTemplateColumns: '1fr auto' }}>
               <span>Sesión</span>
               <button className="btn btn-danger btn-sm" onClick={() => supabase.auth.signOut()}><IconLogout size={14} /> Cerrar sesión</button>

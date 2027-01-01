@@ -12,9 +12,9 @@ export const KINDS = {
 
 /** Botones − y + de cada campo. En pantalla el tiempo de cardio va en minutos. */
 export function fieldInfo(field, exercise) {
-  if (field === 'kg') return exercise.kind === 'corporal' ? { unit: 'kg lastre', step: 2.5, max: 999 } : { unit: exercise.per_hand ? 'kg por mano' : 'kg', step: exercise.per_hand ? 1 : 2.5, max: 2000 }
+  if (field === 'kg') return exercise.kind === 'corporal' ? { unit: 'kg lastre', step: 1, max: 999 } : { unit: exercise.per_hand ? 'kg por mano' : 'kg', step: 1, max: 2000 }
   if (field === 'reps') return { unit: 'reps', step: 1, max: 1000, whole: true }
-  if (field === 'sec') return { unit: 'segundos', step: 5, max: 3600, whole: true }
+  if (field === 'sec') return { unit: 'segundos', step: 1, max: 3600, whole: true }
   if (field === 'km') return { unit: 'km', step: 0.5, max: 1000 }
   return { unit: 'min', step: 1, max: 1440 }
 }
