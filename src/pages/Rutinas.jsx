@@ -5,15 +5,15 @@ import { useSearchParams } from 'react-router-dom'
 import { useConfirm } from '../components/ConfirmDialog'
 import { IconChevDown, IconChevUp, IconDumbbell, IconEdit, IconPlus, IconTrash } from '../components/Icons'
 import PageHead from '../components/PageHead'
-import { EXERCISE_PRESETS, KINDS, goalRange, goalText, guessKind, guessPerHand, normName, parseGoal } from '../lib/exercises'
+import { EXERCISE_PRESETS, KINDS, baseText, goalRange, goalText, guessKind, guessPerHand, normName, parseGoal } from '../lib/exercises'
 import PlanCard from '../components/PlanCard'
 import { useApp } from '../context/AppContext'
 import { useTraining } from '../context/TrainingContext'
-import { friendlyError } from '../lib/format'
+import { friendlyError, num, parseNumber } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { ROUTINE_COLORS, WEEK_ORDER, WEEKDAYS, WEEKDAYS_LONG, addDays, currentPlan, currentWeekdays, longDate, nextMonday, todayISO } from '../lib/training'
 
-const blankItem = () => ({ key: crypto.randomUUID(), name: '', detail: '', sets: '', rest: '', kind: '', perHand: false, goal: '' })
+const blankItem = () => ({ key: crypto.randomUUID(), name: '', detail: '', sets: '', rest: '', kind: '', perHand: false, goal: '', base: '' })
 const blank = () => ({ id: null, name: '', color: ROUTINE_COLORS[0], weekdays: [], items: [blankItem()] })
 const shortDate = (iso) => longDate(iso).replace(/^\S+ /, '')
 
@@ -60,7 +60,7 @@ export default function Rutinas() {
       items: r.items
         .filter((i) => !i.archived_on || i.archived_on > today)
         .sort((a, b) => a.position - b.position)
-        .map((i) => ({ key: i.id, id: i.id, name: i.name, origName: i.name, replace: true, detail: i.detail ?? '', sets: i.sets ? String(i.sets) : '', hadSets: !!i.sets, rest: i.rest_sec ? String(i.rest_sec) : '', hadRest: !!i.rest_sec, exerciseId: i.exercise?.id ?? null, kind: i.exercise?.kind ?? '', perHand: !!i.exercise?.per_hand, goal: goalRange(i), kindTouched: true, created_on: i.created_on }))
+        .map((i) => ({ key: i.id, id: i.id, name: i.name, origName: i.name, replace: true, detail: i.detail ?? '', sets: i.sets ? String(i.sets) : '', hadSets: !!i.sets, rest: i.rest_sec ? String(i.rest_sec) : '', hadRest: !!i.rest_sec, base: i.base_kg != null ? num(i.base_kg).replace(/\./g, '') : '', hadBase: i.base_kg != null, exerciseId: i.exercise?.id ?? null, kind: i.exercise?.kind ?? '', perHand: !!i.exercise?.per_hand, goal: goalRange(i), kindTouched: true, created_on: i.created_on }))
     })
   }
 
@@ -134,7 +134,7 @@ export default function Rutinas() {
                   {WEEK_ORDER.map((d) => <span key={d} className={currentWeekdays(r).includes(d) ? 'on' : ''} title={WEEKDAYS_LONG[d]}>{WEEKDAYS[d][0]}</span>)}
                 </div>
                 <ol className="item-list">
-                  {items.map((i) => <li key={i.id}><span>{i.name}</span>{(i.sets || i.detail || goalText(i)) && <span className="muted">{[i.sets && `${i.sets} series`, goalText(i), i.sets && i.rest_sec && `⏱ ${fmtRest(i.rest_sec)}`, i.detail].filter(Boolean).join(' · ')}</span>}</li>)}
+                  {items.map((i) => <li key={i.id}><span>{i.name}</span>{(i.sets || i.detail || goalText(i) || baseText(i)) && <span className="muted">{[i.sets && `${i.sets} series`, goalText(i), baseText(i), i.sets && i.rest_sec && `⏱ ${fmtRest(i.rest_sec)}`, i.detail].filter(Boolean).join(' · ')}</span>}</li>)}
                 </ol>
               </div>
             )
@@ -164,6 +164,13 @@ export default function Rutinas() {
 }
 
 // ------------------------------------------------------------ registro de kilos y repeticiones
+const usesKg = (kind) => !!KINDS[kind]?.fields.includes('kg')
+/** Kilos base escritos: número, null si está vacío o NaN si no se entiende. */
+const parseBase = (it) => {
+  if (!usesKg(it.kind) || !it.base.trim()) return null
+  const n = parseNumber(it.base)
+  return n >= 0 && n <= 2000 ? n : NaN
+}
 const logFields = (it, exerciseId) => {
   const goal = KINDS[it.kind]?.goal ? parseGoal(it.goal) : null
   return { exercise_id: exerciseId ?? null, goal_min: goal?.min ?? null, goal_max: goal?.max ?? null }
@@ -231,6 +238,8 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
     const goal = !it.goal && KINDS[kind]?.goal && parseGoal(it.detail)
     return { ...it, kind, perHand: kind === 'peso' && perHand, ...(goal ? { goal: goalRange({ goal_min: goal.min, goal_max: goal.max }), detail: '' } : {}) }
   }
+  // Kilos base: el campo aparece si existe la columna (0012_base_weight.sql)
+  const canBase = routines.every((r) => r.items.every((i) => 'base_kg' in i))
   const canActivate = exercises !== null && form.items.some((i) => i.id && !i.kind && suggested(i.name).kind)
   const activateAll = () => set({ items: form.items.map((i) => {
     const s = suggested(i.name)
@@ -249,6 +258,9 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
     if (!items.length) return notify('Agrega al menos un ejercicio', 'error')
     const badGoal = items.find((i) => KINDS[i.kind]?.goal && i.goal.trim() && !parseGoal(i.goal))
     if (badGoal) return notify(`Revisa el objetivo de ${badGoal.name}: escribe por ejemplo 10 o 8-12`, 'error')
+
+    const badBase = items.find((i) => Number.isNaN(parseBase(i)))
+    if (badBase) return notify(`Revisa los kilos de ${badBase.name}: escribe por ejemplo 20 o 22,5`, 'error')
 
     setBusy(true)
     const today = todayISO()
@@ -290,8 +302,8 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
         }
       }
       for (const [position, it] of items.entries()) {
-        // "sets" y "rest_sec" solo se envían si se usan (así funciona aunque falten las migraciones 0003 / 0006)
-        const fields = { name: it.name, detail: it.detail || null, position, ...(it.sets || it.hadSets ? { sets: it.sets } : {}), ...(it.rest || it.hadRest ? { rest_sec: it.sets ? it.rest : null } : {}), ...(it.kind || it.exerciseId ? logFields(it, exerciseIds.get(it.key)) : {}) }
+        // "sets", "rest_sec" y "base_kg" solo se envían si se usan (así funciona aunque falten las migraciones 0003 / 0006 / 0012)
+        const fields = { name: it.name, detail: it.detail || null, position, ...(it.sets || it.hadSets ? { sets: it.sets } : {}), ...(it.rest || it.hadRest ? { rest_sec: it.sets ? it.rest : null } : {}), ...(it.kind || it.exerciseId ? logFields(it, exerciseIds.get(it.key)) : {}), ...(parseBase(it) !== null || it.hadBase ? { base_kg: parseBase(it) } : {}) }
         // Cambió el nombre y es otro ejercicio: el anterior queda en el historial hasta ayer
         if (it.id && it.name !== it.origName.trim() && it.replace) {
           const old = it.created_on >= today
@@ -371,6 +383,7 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
             <button type="button" className="btn btn-sm log-activate" onClick={activateAll}><IconDumbbell size={14} /> Anotar kilos y repeticiones</button>
           )}
           {exercises !== null && <datalist id="exercise-names">{[...new Set([...exercises.map((x) => x.name), ...EXERCISE_PRESETS])].map((n) => <option key={n} value={n} />)}</datalist>}
+          {canBase && form.items.some((i) => usesKg(i.kind)) && <span className="muted" style={{ fontSize: 12 }}>Los <b>kilos base</b> aparecen puestos al entrenar. Si un día levantas más o menos, lo cambias ahí: queda en ese día y tu base sigue igual.</span>}
           <div className="stack" style={{ gap: 8 }}>
             {form.items.map((it, idx) => (
               <div key={it.key} className="item-edit">
@@ -407,6 +420,9 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
                       </select>
                       {KINDS[it.kind]?.goal && (
                         <input className="input input-sm" value={it.goal} maxLength={12} placeholder={KINDS[it.kind].goal === 'sec' ? 'Seg (8-15)' : 'Reps (8-12)'} onChange={(e) => setItem(it.key, { goal: e.target.value })} aria-label={`Objetivo por serie del ejercicio ${idx + 1}`} title={KINDS[it.kind].goal === 'sec' ? 'Segundos por serie' : 'Repeticiones por serie'} />
+                      )}
+                      {canBase && usesKg(it.kind) && (
+                        <input className="input input-sm" inputMode="decimal" value={it.base} placeholder={it.kind === 'corporal' ? 'Lastre kg' : 'Kg base'} onChange={(e) => setItem(it.key, { base: e.target.value.replace(/[^\d.,]/g, '').slice(0, 7) })} aria-label={`Kilos base del ejercicio ${idx + 1}`} title="Los kilos con que partes: aparecen puestos al entrenar" />
                       )}
                       {it.kind === 'peso' && (
                         <label className="item-hand"><input type="checkbox" checked={it.perHand} onChange={(e) => setItem(it.key, { perHand: e.target.checked })} /> Kilos por mano</label>

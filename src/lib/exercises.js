@@ -70,6 +70,18 @@ export function goalText(item) {
   return range && goal ? `${range} ${goal === 'sec' ? 'seg' : 'reps'}` : ''
 }
 
+/** Kilos con que parte cada sesión según la rutina; null si no hay o no usa kilos. */
+export function baseKg(item) {
+  const uses = KINDS[item?.exercise?.kind]?.fields.includes('kg')
+  return uses && item.base_kg != null ? Number(item.base_kg) : null
+}
+/** "20 kg", "20 kg por mano" o "+5 kg" (lastre). */
+export function baseText(item) {
+  const kg = baseKg(item)
+  if (kg === null) return ''
+  return item.exercise.kind === 'corporal' ? `+${num(kg)} kg` : `${num(kg)} kg${item.exercise.per_hand ? ' por mano' : ''}`
+}
+
 // ------------------------------------------------------------ mostrar
 const minutes = (sec) => `${num(sec / 60)} min`
 
@@ -125,17 +137,22 @@ export function lastSession(sessions, item, iso) {
 }
 
 /**
- * Qué proponer en la serie `no`: lo mismo de la última vez. Si hoy ya se cambió
- * el peso respecto de esa sesión, se sigue con el de hoy.
+ * Qué proponer en la serie `no`: lo mismo de la última vez, con los kilos base de
+ * la rutina si los tiene. Si hoy ya se cambió el peso, se sigue con el de hoy.
  */
-export function suggestSet(no, today, last) {
+export function suggestSet(no, today, last, item) {
   const prev = today?.get(no - 1)
   const find = (n) => last?.sets.find((s) => s.no === n)
   const then = find(no) ?? last?.sets[last.sets.length - 1]
+  const base = baseKg(item)
+  if (base !== null) {
+    const { no: _no, ...rest } = then ?? prev ?? { reps: item.goal_min ?? null }
+    return { ...rest, kg: prev?.kg != null ? prev.kg : base }
+  }
   if (!then) return prev ? { ...prev } : {}
-  const { no: _no, ...base } = then
-  if (prev && prev.kg != null && prev.kg !== (find(no - 1)?.kg ?? null)) return { ...base, kg: prev.kg }
-  return base
+  const { no: _no, ...rest } = then
+  if (prev && prev.kg != null && prev.kg !== (find(no - 1)?.kg ?? null)) return { ...rest, kg: prev.kg }
+  return rest
 }
 
 // ------------------------------------------------------------ marcas y récords

@@ -3,7 +3,7 @@ import { fmtRest, rememberRest, restFor, restTimer } from '../lib/restTimer'
 import { IconCheck } from './Icons'
 import { RestPicker, primeAudio } from './RestTimer'
 import SetLog from './SetLog'
-import { goalText, isEmptySet, suggestSet } from '../lib/exercises'
+import { baseText, goalText, isEmptySet, suggestSet } from '../lib/exercises'
 
 /**
  * Ejercicio con series: cada toque suma una serie y el cuadro muestra cuántas
@@ -23,7 +23,7 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
   const press = useRef({ timer: null, long: false })
   const [picking, setPicking] = useState(null) // serie recién terminada, esperando que elija el descanso
 
-  const proposal = (no) => (draft?.no === no ? draft.value : suggestSet(no, log.today, log.last))
+  const proposal = (no) => (draft?.no === no ? draft.value : suggestSet(no, log.today, log.last, item))
 
   const buzz = (p) => navigator.vibrate?.(p)
 
@@ -84,7 +84,8 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
 
   const counting = count > 0 && !checked
   const rest = restOn ? restFor(item) : 0
-  const goal = goalText(item)
+  const base = baseText(item)
+  const goal = [goalText(item), base].filter(Boolean).join(' · ')
   const row = (
     <button
       type="button"
@@ -104,7 +105,7 @@ export default function SetCheckRow({ item, checked, setsDone = 0, editable, mis
       <span style={{ minWidth: 0 }}>
         <span className="check-name">{item.name}</span>
         <span className="check-detail">
-          {counting ? <b className="set-progress">{count} de {sets} series</b> : item.sets ? `${sets} series` : ''}{goal ? `${item.sets ? ' × ' : ''}${goal}` : ''}
+          {counting ? <b className="set-progress">{count} de {sets} series</b> : item.sets ? `${sets} series` : ''}{goal ? `${!item.sets ? '' : goalText(item) ? ' × ' : ' · '}${goal}` : ''}
           {restOn && item.sets > 0 && (
             <>
               {' · '}

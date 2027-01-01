@@ -1,0 +1,11 @@
+-- ==========================================================================
+-- Apexly — kilos base de cada ejercicio de la rutina.
+-- Ejecutar en Supabase → SQL Editor después de 0011_light_history.sql.
+--
+-- Es el peso con que parte cada sesión: aparece puesto al entrenar. Lo que se
+-- levanta de verdad queda en set_logs, así que cambiar la base no toca el
+-- historial, y bajar los kilos un día no cambia la base.
+-- En ejercicios de peso corporal es el lastre. null = se propone lo de la última vez.
+-- Sin esta migración la app funciona igual, pero no aparece el campo.
+-- ==========================================================================
+alter table public.routine_items add column if not exists base_kg numeric(6,2) check (base_kg between 0 and 2000);

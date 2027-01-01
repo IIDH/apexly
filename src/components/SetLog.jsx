@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { KINDS, fieldInfo, fmtSession, fmtSet, getField, isEmptySet, setField } from '../lib/exercises'
+import { KINDS, baseKg, fieldInfo, fmtSession, fmtSet, getField, isEmptySet, setField } from '../lib/exercises'
 import { num, parseNumber } from '../lib/format'
 import { IconTrophy } from './Icons'
 
@@ -62,8 +62,8 @@ export default function SetLog({ item, count, sets, today, last, record, next, e
   if (!open) {
     return (
       <button type="button" className="log-panel log-closed" onClick={onToggle} aria-expanded="false">
-        <span className="log-line">{todayText ? <>Hoy: <b>{todayText}</b>{trophy}</> : lastText ? <>Última vez: <b>{lastText}</b></> : complete ? 'Sin anotar' : 'Anota con cuánto partes'}</span>
-        <span className="log-more">{!todayText && (complete || !lastText) ? 'Anotar' : complete ? 'Corregir' : 'Ajustar'}</span>
+        <span className="log-line">{todayText ? <>Hoy: <b>{todayText}</b>{trophy}</> : lastText ? <>Última vez: <b>{lastText}</b></> : complete ? 'Sin anotar' : baseKg(item) !== null ? 'Listo con los kilos de tu rutina' : 'Anota con cuánto partes'}</span>
+        <span className="log-more">{!todayText && (complete || (!lastText && baseKg(item) === null)) ? 'Anotar' : complete ? 'Corregir' : 'Ajustar'}</span>
       </button>
     )
   }
@@ -81,7 +81,7 @@ export default function SetLog({ item, count, sets, today, last, record, next, e
   return (
     <div className="log-panel">
       <button type="button" className="log-head" onClick={onToggle} aria-expanded="true">
-        <span className="log-line">{lastText ? <>Última vez: <b>{lastText}</b></> : 'Primera vez: anota con cuánto partes'}</span>
+        <span className="log-line">{lastText ? <>Última vez: <b>{lastText}</b></> : baseKg(item) !== null ? 'Primera vez: parte con los kilos de tu rutina' : 'Primera vez: anota con cuánto partes'}</span>
         <span className="log-more">Cerrar</span>
       </button>
       {count > 0 && (

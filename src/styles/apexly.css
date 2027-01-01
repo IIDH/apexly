@@ -557,3 +557,19 @@ button.log-panel, .log-head { display: flex; justify-content: space-between; ali
 .log-record { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--ok); font-weight: 700; white-space: nowrap; }
 .log-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .log-foot a { flex: none; font-size: 12px; font-weight: 700; color: var(--primary); }
+
+/* ---------- historial de entrenamientos ---------- */
+.hist { margin-top: 14px; font-size: 14px; }
+.hist > .btn { margin-top: 12px; }
+.hist-day { border-top: 1px solid var(--line); }
+.hist-head { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hist-head b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-date { white-space: nowrap; color: var(--muted); font-size: 13px; }
+.hist-body { padding: 0 0 14px; }
+.hist-body > p { margin: 8px 0 0; font-size: 13px; }
+.hist-routine { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-size: 13px; color: var(--muted); }
+.hist-item { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 0; }
+.hist-item > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.hist-item > span:last-child { flex: 0 1 auto; max-width: 62%; text-align: right; }
+.hist-item b { font-weight: 600; }
+.hist-item small { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
