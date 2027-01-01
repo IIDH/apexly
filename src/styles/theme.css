@@ -185,6 +185,8 @@ button { font: inherit; color: inherit; }
 .input:disabled { opacity: 0.6; }
 .input-money { text-align: right; font-variant-numeric: tabular-nums; }
 .input-sm { height: 36px; font-size: 14px; padding: 0 10px; }
+/* En iPhone, tocar un campo con letra menor a 16px acerca la página y corta los bordes */
+@media (pointer: coarse) { .input, .input-sm { font-size: 16px; } }
 select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
 
 .kpi-label { display: flex; align-items: center; gap: 8px; }

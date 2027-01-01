@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { REST_OPTIONS, fmtRest, rememberRest, restTimer, useRestTimer } from '../lib/restTimer'
+import { REST_MAX, REST_MIN, REST_OPTIONS, fmtRest, rememberRest, restTimer, useRestTimer } from '../lib/restTimer'
 import { IconInfo, IconX } from './Icons'
 import Sheet from './Sheet'
 
@@ -164,13 +164,44 @@ export default function RestTimer() {
 }
 
 // ---------------------------------------------------------------- elegir el descanso de un ejercicio
+/** Minutos o segundos con − y +; también se puede tocar el número y escribirlo. */
+function TimeStep({ unit, value, text, max, step, canDown, canUp, onBump, onType }) {
+  const [typing, setTyping] = useState(null) // lo que se está escribiendo (null = mostrar el valor)
+  return (
+    <div className="log-step">
+      <button type="button" onClick={() => onBump(-step)} disabled={!canDown} aria-label={`Bajar ${unit}`}>−</button>
+      <label>
+        <input
+          inputMode="numeric"
+          value={typing ?? text}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => {
+            const raw = e.target.value.replace(/\D/g, '').slice(0, 2)
+            setTyping(raw)
+            onType(Math.min(Number(raw) || 0, max) - value)
+          }}
+          onBlur={() => setTyping(null)}
+          aria-label={unit}
+        />
+        <span>{unit}</span>
+      </label>
+      <button type="button" onClick={() => onBump(step)} disabled={!canUp} aria-label={`Subir ${unit}`}>+</button>
+    </div>
+  )
+}
+
 export function RestPicker({ itemName, current, onPick, onClose }) {
-  const [custom, setCustom] = useState('')
-  const customSec = (() => {
-    const m = custom.trim().match(/^(\d{1,2})(?::(\d{1,2}))?$/)
-    if (!m) return 0
-    return m[2] != null ? Number(m[1]) * 60 + Number(m[2]) : Number(m[1]) * 60
-  })()
+  const [total, setTotal] = useState(current || 120)
+  const min = Math.floor(total / 60)
+  const sec = total % 60
+  // Los botones saltan al múltiplo siguiente y pasan solos de 2:45 a 3:00
+  const bump = (delta) => {
+    const size = Math.abs(delta)
+    const next = size === 60 ? total + delta : (delta > 0 ? Math.floor(total / size) + 1 : Math.ceil(total / size) - 1) * size
+    setTotal(Math.min(Math.max(next, REST_MIN), REST_MAX))
+  }
+  const limits = { canDown: total > REST_MIN, canUp: total < REST_MAX, onBump: bump }
+  const valid = total >= REST_MIN && total <= REST_MAX
   return (
     <Sheet
       title={`Descanso para ${itemName}`}
@@ -182,11 +213,15 @@ export function RestPicker({ itemName, current, onPick, onClose }) {
           <button key={s} type="button" className={`rest-option ${current === s ? 'on' : ''}`} onClick={() => onPick(s)}>{fmtRest(s)}</button>
         ))}
       </div>
-      <div className="row" style={{ gap: 8, marginTop: 14 }}>
-        <input className="input" inputMode="numeric" placeholder="Otro: minutos o m:ss (ej: 4 o 2:30)" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d:]/g, '').slice(0, 5))} aria-label="Otro tiempo de descanso" />
-        <button type="button" className="btn dc-cta" disabled={customSec < 10 || customSec > 900} onClick={() => onPick(customSec)}>Usar</button>
+      <div className="rest-custom">
+        <span className="label">Otro tiempo</span>
+        <div className="log-steps">
+          <TimeStep unit="minutos" value={min} text={String(min)} max={15} step={60} {...limits} onType={(d) => setTotal(total + d * 60)} />
+          <TimeStep unit="segundos" value={sec} text={String(sec).padStart(2, '0')} max={59} step={15} {...limits} onType={(d) => setTotal(total + d)} />
+        </div>
+        <button type="button" className="btn dc-cta" disabled={!valid} onClick={() => onPick(total)}>Usar {fmtRest(total)}</button>
+        <p className="muted">{valid ? 'Toca un número para escribirlo.' : 'Elige entre 10 segundos y 15 minutos.'}</p>
       </div>
-      <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>Entre 10 segundos y 15 minutos.</p>
     </Sheet>
   )
 }

@@ -7,7 +7,10 @@ import { useSyncExternalStore } from 'react'
  * atrasa aunque la app quede en segundo plano.
  */
 const KEY = 'apexly:rest:timer'
-export const REST_OPTIONS = [30, 45, 60, 90, 120, 180, 300]
+export const REST_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 300]
+// Límites de un descanso elegido a mano, en segundos (los mismos de la base)
+export const REST_MIN = 10
+export const REST_MAX = 900
 
 const safe = (fn, fallback) => {
   try {

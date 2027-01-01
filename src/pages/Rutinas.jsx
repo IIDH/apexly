@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { REST_OPTIONS, fmtRest, forgetRest } from '../lib/restTimer'
 import FixedExtrasCard from '../components/FixedExtras'
 import { useSearchParams } from 'react-router-dom'
+import { RestPicker } from '../components/RestTimer'
 import { useConfirm } from '../components/ConfirmDialog'
 import { IconChevDown, IconChevUp, IconDumbbell, IconEdit, IconPlus, IconTrash } from '../components/Icons'
 import PageHead from '../components/PageHead'
@@ -219,6 +220,8 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
     start: !initial.id && plan && plan.start_on > today0 ? plan.start_on : today0
   }))
   const [busy, setBusy] = useState(false)
+  const [restPick, setRestPick] = useState(null) // ejercicio que elige otro descanso
+  const picking = form.items.find((i) => i.key === restPick)
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const setItem = (key, patch) => set({ items: form.items.map((i) => (i.key === key ? { ...i, ...patch } : i)) })
   const move = (idx, delta) => {
@@ -330,6 +333,7 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
   }
 
   return (
+    <>
     <form className="card side-form" onSubmit={save} noValidate>
       <h3 className="card-title">{form.id ? 'Editar rutina' : 'Nueva rutina'}</h3>
       <div className="stack" style={{ gap: 16, marginTop: 16 }}>
@@ -402,10 +406,11 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
                   )}
                   <div className="item-edit-row">
                     <input className="input input-sm item-sets" inputMode="numeric" value={it.sets} placeholder="Series" onChange={(e) => setItem(it.key, { sets: e.target.value.replace(/\D/g, '').slice(0, 2) })} aria-label={`Series del ejercicio ${idx + 1}`} title="Número de series: en el día aparece un contador" />
-                    <select className="input input-sm item-rest" value={it.rest} disabled={!it.sets} onChange={(e) => setItem(it.key, { rest: e.target.value })} aria-label={`Descanso entre series del ejercicio ${idx + 1}`} title={it.sets ? 'Descanso entre series' : 'Primero indica las series'}>
+                    <select className="input input-sm item-rest" value={it.rest} disabled={!it.sets} onChange={(e) => (e.target.value === 'otro' ? setRestPick(it.key) : setItem(it.key, { rest: e.target.value }))} aria-label={`Descanso entre series del ejercicio ${idx + 1}`} title={it.sets ? 'Descanso entre series' : 'Primero indica las series'}>
                       <option value="">⏱ Desc.</option>
                       {REST_OPTIONS.map((s) => <option key={s} value={String(s)}>⏱ {fmtRest(s)}</option>)}
                       {it.rest && !REST_OPTIONS.includes(Number(it.rest)) && <option value={it.rest}>⏱ {fmtRest(Number(it.rest))}</option>}
+                      <option value="otro">Otro tiempo…</option>
                     </select>
                     <input className="input input-sm" value={it.detail} maxLength={80} placeholder={it.kind ? 'Nota (ej: agarre ancho)' : 'Detalle (ej: 12 reps · 40 kg)'} onChange={(e) => setItem(it.key, { detail: e.target.value })} aria-label={`Detalle del ejercicio ${idx + 1}`} />
                   </div>
@@ -449,5 +454,12 @@ function RoutineEditor({ initial, routines, plan, onDone, onCancel }) {
         </div>
       </div>
     </form>
+    {picking && (
+      <RestPicker itemName={picking.name.trim() || 'este ejercicio'} current={Number(picking.rest) || 0} onClose={() => setRestPick(null)} onPick={(seconds) => {
+        setItem(picking.key, { rest: String(seconds) })
+        setRestPick(null)
+      }} />
+    )}
+    </>
   )
 }
