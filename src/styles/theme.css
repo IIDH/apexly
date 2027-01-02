@@ -345,6 +345,7 @@ html { overflow-x: hidden; }
 
 /* ------------------------------------------------------------------ confirmaciones */
 .confirm-backdrop { z-index: 95; }
+.update-backdrop { z-index: 150; }
 .confirm-card { max-width: 420px; }
 .confirm-icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
 .confirm-icon.danger { background: var(--danger-soft); color: var(--danger); }

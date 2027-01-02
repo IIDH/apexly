@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { ConfirmProvider } from './components/ConfirmDialog'
+import UpdateGate from './components/UpdateGate'
 import { AppProvider } from './context/AppContext'
 import { supabaseConfigured } from './lib/supabase'
 // Fuentes alojadas en el propio dominio (sin Google Fonts: privacidad + CSP estricta)
@@ -33,6 +34,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <AppProvider>
           <ConfirmProvider>
             <App />
+            <UpdateGate />
           </ConfirmProvider>
         </AppProvider>
       </BrowserRouter>

@@ -25,6 +25,7 @@ export async function updateApp() {
   const next = reg.installing ?? reg.waiting
   if (!next) return reload() // ya estaba descargada: solo faltaba recargar
   await new Promise((done, fail) => {
+    setTimeout(() => fail(new Error('La descarga tardó demasiado')), 45_000)
     const check = () => {
       if (next.state === 'activated') done()
       if (next.state === 'redundant') fail(new Error('No se pudo instalar la versión nueva'))
@@ -33,4 +34,14 @@ export async function updateApp() {
     check()
   })
   reload()
+}
+
+/** Borra la copia guardada de la app (no los datos ni la sesión) y la descarga de nuevo. */
+export async function reinstallApp() {
+  // Sin conexión no se borra: esa copia es lo único que hay para abrir la app
+  if ((await checkVersion()) === 'unknown') throw new Error('Sin conexión')
+  const regs = (await navigator.serviceWorker?.getRegistrations()) ?? []
+  await Promise.all(regs.map((r) => r.unregister()))
+  if (window.caches) await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+  window.location.reload()
 }
